@@ -1,14 +1,17 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
-<title>iEEG Suite</title>
-<link rel="stylesheet" href="assets/style.css"></head>
-<body>
-<header><b>iEEG Suite</b></header>
-<div class="cards">
-<a class="card" href="plan/"><h2>Plan iEEG</h2><p>Plan electrode trajectories before implantation.</p></a>
-<a class="card" href="review/"><h2>Review iEEG</h2><p>Review results per contact on the patient's T1, with shapes and colors for each finding.</p></a>
-</div>
-<div class="wrap">Research software, not for clinical decisions. Review iEEG runs entirely in your browser: files are never uploaded.</div>
-</body></html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+    <meta http-equiv="Pragma" content="no-cache" />
+    <meta http-equiv="Expires" content="0" />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>sEEGmap</title>
+    <meta name="description" content="Visualization tools to plan and review human intracranial EEG." />
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

@@ -1,0 +1,74 @@
+{
+  "LAI": {
+    "lateralStart": [
+      425,
+      82
+    ],
+    "lateralEnd": [
+      707,
+      666
+    ],
+    "preferredEntry": "Superior Frontal Gyrus",
+    "targetName": "Anterior insula - ASG (left)"
+  },
+  "LPI": {
+    "lateralStart": [
+      1264,
+      114
+    ],
+    "lateralEnd": [
+      836,
+      666
+    ],
+    "preferredEntry": "Superior parietal lobule",
+    "targetName": "Posterior insula (left)"
+  },
+  "LFOA": {
+    "lateralStart": [
+      82,
+      290
+    ],
+    "lateralEnd": [
+      296,
+      719
+    ],
+    "preferredEntry": "Superior frontal gyrus",
+    "targetName": "Orbitofrontal (anterior)"
+  },
+  "RAI": {
+    "lateralStart": [
+      2807,
+      80
+    ],
+    "lateralEnd": [
+      2428,
+      654
+    ],
+    "preferredEntry": "Superior Frontal Gyrus",
+    "targetName": "Anterior insula - ASG (left)"
+  },
+  "RPI": {
+    "lateralStart": [
+      1929,
+      101
+    ],
+    "lateralEnd": [
+      2300,
+      668
+    ],
+    "preferredEntry": "Superior parietal lobule",
+    "targetName": "Posterior insula (left)"
+  },
+  "RFOA": {
+    "lateralStart": [
+      3104,
+      237
+    ],
+    "lateralEnd": [
+      2868,
+      710
+    ],
+    "preferredEntry": "Superior frontal gyrus",
+    "targetName": "Orbitofrontal (anterior)"
+  }
+}
