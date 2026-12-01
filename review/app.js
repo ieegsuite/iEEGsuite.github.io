@@ -1,11 +1,11 @@
 'use strict';
 const $=s=>document.querySelector(s),E=(t,p={},...c)=>{const e=Object.assign(document.createElement(t),p);e.append(...c);return e};
 const add=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]],sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],mul=(a,s)=>[a[0]*s,a[1]*s,a[2]*s],dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],crs=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],nrm=a=>mul(a,1/Math.hypot(...a)),mulv=(M,a)=>M.map(r=>dot(r,a));
-const SHAPES=['circle','square','triangle','diamond'],PAL=['#3b82f6','#f59e0b','#10b981','#ef4444','#a855f7','#14b8a6'];
-const S={vol:null,pts:[],flip:[1,1,1],rad:true,sel:-1,cur:[0,0,0],hide:new Set(),surf:{},view:'3d',rot:[-1.3,.4],zoom:1,lbl:false,
- props:[{k:'SOZ',mode:'shape',shape:'square',col:'#ef4444',on:true},{k:'IZ',mode:'shape',shape:'triangle',col:'#a855f7',on:true},{k:'Language',mode:'color',shape:'circle',col:'#3b82f6',on:true},{k:'Motor',mode:'color',shape:'circle',col:'#f59e0b',on:true}]};
-try{const c=JSON.parse(localStorage.getItem('ieegrev.cfg'));if(c){S.props=c.props;S.rad=c.rad}}catch{}
-const cfg=()=>{try{localStorage.setItem('ieegrev.cfg',JSON.stringify({props:S.props,rad:S.rad}))}catch{}};
+const SHAPES=['circle','square','triangle','diamond'],PAL=['#34d399','#f472b6','#fb923c','#a78bfa','#2dd4bf','#f87171'];
+const S={vol:null,pts:[],flip:[1,1,1],rad:true,sel:-1,cur:[0,0,0],hide:new Set(),open:new Set(),surf:{},view:'3d',rot:[-1.3,.4],zoom:1,lbl:false,
+ props:[{k:'SOZ',mode:'shape',shape:'square',col:'#ef4444',on:true},{k:'IZ',mode:'shape',shape:'triangle',col:'#a855f7',on:true},{k:'Language',mode:'color',shape:'circle',col:'#8fd0ff',on:true},{k:'Motor',mode:'color',shape:'circle',col:'#ffd43b',on:true}]};
+try{const c=JSON.parse(localStorage.getItem('ieegrev.cfg2'));if(c){S.props=c.props;S.rad=c.rad}}catch{}
+const cfg=()=>{try{localStorage.setItem('ieegrev.cfg2',JSON.stringify({props:S.props,rad:S.rad}))}catch{}};
 const tick=()=>new Promise(r=>setTimeout(r,0));
 async function prog(m,p){$('#load').hidden=false;$('#pm').textContent=m;const g=$('#pg');p==null?g.removeAttribute('value'):g.value=p;await tick()}
 const done=()=>{$('#load').hidden=true};
@@ -56,7 +56,7 @@ function axis(e){const P=S.pts.filter(p=>p.e===e).sort((a,b)=>a.i-b.i);if(P.leng
  return{P,m,d,dev:Math.max(...P.map(p=>{const q=sub(p.p,m);return Math.hypot(...sub(q,mul(d,dot(q,d))))}))}}
 const classify=()=>{S.surf={};for(const e of eles()){const a=axis(e);S.surf[e]=!!a&&a.P.length>=3&&a.dev>3}};
 const applyFlip=()=>S.pts.forEach(p=>p.p=p.p0.map((v,i)=>v*S.flip[i]));
-function setPts(P){S.pts=P;applyFlip();classify();S.sel=-1;S.hide.clear();S.cur=ctr()}
+function setPts(P){S.pts=P;applyFlip();classify();S.sel=-1;S.hide.clear();S.open.clear();S.cur=ctr()}
 function setVol(V){S.vol=V;const lo=$('#lo'),hi=$('#hi');for(const r of[lo,hi]){r.min=V.min;r.max=V.max;r.step=(V.max-V.min)/300||1}lo.value=V.wl[0];hi.value=V.wl[1];if(S.sel<0)S.cur=ctr()}
 
 /* ---------- drawing ---------- */
@@ -83,7 +83,7 @@ function dT(){const V=S.vol,C=ctr(),ru=S.rad?-1:1,fov=V?Math.max(...[0,1,2].map(
  [[[ru,0,0],[0,1,0],[0,0,1]],[[ru,0,0],[0,0,1],[0,1,0]],[[0,-1,0],[0,0,1],[1,0,0]]].forEach(([u,v,n],i)=>plane($('#t'+i),add(C,mul(n,dot(sub(S.cur,C),n))),u,v,fov,1,i<2))}
 function dA(){const p=S.pts[S.sel],m=$('#amsg');
  if(!p){m.textContent='Select a contact first (table, 3D or T1 view).';return}
- const a=axis(p.e);if(!a||S.surf[p.e]){m.textContent=p.e+' is a surface electrode or has no axis: this view is not available.';return}
+ const a=axis(p.e);if(!a||S.surf[p.e]){m.textContent=p.e+' is a subdural electrode or has no axis: this view is not available.';return}
  m.textContent=p.n+' on '+p.e+'. Maximum deviation from the fitted axis: '+a.dev.toFixed(1)+' mm'+(a.dev>1.5?' (bent electrode?)':'');
  const t=Math.abs(a.d[2])<.9?[0,0,1]:[1,0,0],b=nrm(sub(t,mul(a.d,dot(t,a.d)))),c=crs(a.d,b),len=Math.hypot(...sub(a.P[a.P.length-1].p,a.P[0].p)),fov=Math.max(len+30,60);
  plane($('#a0'),a.m,a.d,b,fov);plane($('#a1'),a.m,a.d,c,fov);plane($('#a2'),p.p,b,c,60)}
@@ -98,10 +98,15 @@ function d3(){const cv=$('#c3d'),x=cv.getContext('2d'),W=cv.width,H=cv.height;x.
 function draw(){['3d','t1','ax'].forEach(v=>$('#v'+v).hidden=v!=S.view);document.querySelectorAll('[data-v]').forEach(b=>b.classList.toggle('on',b.dataset.v==S.view));({'3d':d3,t1:dT,ax:dA})[S.view]()}
 
 /* ---------- panels ---------- */
-function selp(i){S.sel=i;if(i>=0)S.cur=[...S.pts[i].p];renderTbl();draw()}
-function renderTbl(){const on=S.props.filter(q=>q.on);$('#tbl').replaceChildren(E('tr',{},...['Contact','X','Y','Z',...on.map(q=>q.k)].map(h=>E('th',{textContent:h}))),...S.pts.map((p,i)=>E('tr',{className:i==S.sel?'sel':'',onclick:()=>selp(i)},E('td',{textContent:p.n}),...p.p.map(v=>E('td',{textContent:v.toFixed(1)})),...on.map(q=>E('td',{textContent:p.v[q.k]===1?'●':p.v[q.k]===0?'–':''})))))}
-function renderEls(){$('#els').replaceChildren(...eles().map(e=>{const cb=E('input',{type:'checkbox',checked:!S.hide.has(e),onchange:()=>{cb.checked?S.hide.delete(e):S.hide.add(e);draw()}}),sf=E('input',{type:'checkbox',checked:!!S.surf[e],onchange:()=>{S.surf[e]=sf.checked;draw()}});
- return E('div',{className:'row'},E('label',{title:'Show'},cb),E('a',{textContent:e+' ('+S.pts.filter(p=>p.e==e).length+')',onclick:()=>selp(S.pts.findIndex(p=>p.e==e))}),E('label',{title:'Surface electrode (strip or grid)'},sf,' surface'))}))}
+function selp(i){S.sel=i;if(i>=0){S.cur=[...S.pts[i].p];S.open.add(S.pts[i].e)}renderTbl();draw()}
+function renderTbl(){const on=S.props.filter(q=>q.on),T=$('#tbl'),rows=[E('tr',{},E('th',{textContent:'Contact'}),...on.map(q=>E('th',{textContent:q.k})))];
+ for(const e of eles()){const open=S.open.has(e),P=S.pts.map((p,i)=>[p,i]).filter(([p])=>p.e==e).sort((a,b)=>a[0].i-b[0].i),
+  tg=E('button',{textContent:(open?'▾ ':'▸ ')+e+' ('+P.length+')',onclick:()=>{open?S.open.delete(e):S.open.add(e);renderTbl()}}),
+  ty=E('select',{title:'Electrode type',onchange:()=>{S.surf[e]=ty.value=='subdural';draw()}},E('option',{value:'depth',textContent:'Depth',selected:!S.surf[e]}),E('option',{value:'subdural',textContent:'Subdural',selected:!!S.surf[e]})),
+  sh=E('input',{type:'checkbox',checked:!S.hide.has(e),title:'Show in views',onchange:()=>{sh.checked?S.hide.delete(e):S.hide.add(e);draw()}});
+  rows.push(E('tr',{className:'eh'},E('td',{colSpan:on.length+1},E('div',{className:'row'},tg,ty,E('label',{},sh,' show')))));
+  if(open)for(const[p,i]of P)rows.push(E('tr',{className:i==S.sel?'sel':'',onclick:()=>selp(i)},E('td',{textContent:p.n}),...on.map(q=>{const c=E('input',{type:'checkbox',checked:p.v[q.k]===1,title:q.k,onclick:ev=>ev.stopPropagation(),onchange:()=>{p.v[q.k]=c.checked?1:0;draw()}});return E('td',{},c)})))}
+ T.replaceChildren(...rows);$('#ea').textContent=S.open.size<eles().length?'Open all':'Close all';const r=T.querySelector('tr.sel');if(r)r.scrollIntoView({block:'nearest'})}
 function renderProps(){$('#props').replaceChildren(...S.props.map(q=>{const cb=E('input',{type:'checkbox',checked:q.on,onchange:()=>{q.on=cb.checked;cfg();ui()}}),
  opt=(L,v)=>L.map(o=>E('option',{value:o,textContent:o,selected:v==o})),m=E('select',{onchange:()=>{q.mode=m.value;cfg();draw()}},...opt(['shape','color'],q.mode)),s=E('select',{onchange:()=>{q.shape=s.value;cfg();draw()}},...opt(SHAPES,q.shape)),c=E('input',{type:'color',value:q.col,oninput:()=>{q.col=c.value;cfg();draw()}});
  return E('div',{className:'row'},E('label',{},cb,' '+q.k),m,s,c)}))}
@@ -110,7 +115,7 @@ function check(){const w=[],V=S.vol;if(S.pts.length){const cx=V?cen(V)[0]:0,bad=
  if(bad.length)w.push('Left/right mismatch between electrode letter and x position: '+bad.join(', ')+'. Try the flip toggles.');
  if(V){const o=S.pts.filter(p=>mulv(V.I,sub(p.p,V.t)).some((c,i)=>c<0||c>V.dims[i]-1)).length;if(o)w.push(o+' contact(s) fall outside the T1 volume.')}}
  $('#warn').replaceChildren(...w.map(t=>E('div',{textContent:'⚠ '+t})))}
-function ui(){$('#rad').checked=S.rad;document.querySelectorAll('.fl').forEach((c,i)=>c.checked=S.flip[i]<0);renderProps();renderEls();renderTbl();check();draw()}
+function ui(){$('#rad').checked=S.rad;document.querySelectorAll('.fl').forEach((c,i)=>c.checked=S.flip[i]<0);renderProps();renderTbl();check();draw()}
 
 /* ---------- import ---------- */
 function kind(u){if(u[0]==31&&u[1]==139)return'nii';if(u.length>348&&u[344]==110&&u[345]==43&&u[346]==49)return'nii';
@@ -172,6 +177,8 @@ for(const id of['t0','t1','t2']){const cv=$('#'+id);
  c.onpointermove=e=>{if(!d)return;const dx=e.clientX-d.x,dy=e.clientY-d.y;d.m+=Math.abs(dx)+Math.abs(dy);S.rot[1]+=dx*.01;S.rot[0]+=dy*.01;d.x=e.clientX;d.y=e.clientY;draw()};
  c.onpointerup=e=>{if(d&&d.m<4){const r=c.getBoundingClientRect(),X=(e.clientX-r.left)*c.width/r.width,Y=(e.clientY-r.top)*c.height/r.height;let b=-1,bd=14;for(const q of S._pj||[]){const t=Math.hypot(q.X-X,q.Y-Y);if(t<bd){bd=t;b=q.i}}if(b>=0)selp(b)}d=null};
  c.onwheel=e=>{e.preventDefault();S.zoom*=e.deltaY>0?.9:1.1;draw()}}
+$('#ea').onclick=()=>{S.open.size<eles().length?eles().forEach(e=>S.open.add(e)):S.open.clear();renderTbl()};
+$('#ap').onclick=()=>{const k=$('#np').value.replace(/[,\n]/g,' ').trim();if(!k)return;if(S.props.some(q=>q.k.toLowerCase()==k.toLowerCase()))return note('A property named '+k+' already exists.',1);S.props.push({k,mode:'color',shape:'circle',col:PAL[S.props.length%PAL.length],on:true});$('#np').value='';cfg();ui()};
 $('#bs').onclick=()=>guard(async()=>{await prog('Packing session…');dl(new Blob([await pack()]),'ieeg_session.ieegrev')});
 $('#bb').onclick=()=>guard(async()=>{await prog('Saving in browser…');const u=await pack(),L=lsGet(),id=L.reduce((m,s)=>Math.max(m,s.id),0)+1;await kv('readwrite',o=>o.put(u,id));L.push({id,at:new Date().toISOString().slice(0,16).replace('T',' ')});localStorage.setItem('ieegrev.ses',JSON.stringify(L));sesList();note('Saved in this browser as Session '+id+'.')});
 $('#bx').onclick=()=>xl(0);$('#bt').onclick=()=>xl(1);
