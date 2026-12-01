@@ -3,7 +3,7 @@ const $=s=>document.querySelector(s),E=(t,p={},...c)=>{const e=Object.assign(doc
 const add=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]],sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],mul=(a,s)=>[a[0]*s,a[1]*s,a[2]*s],dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],crs=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],nrm=a=>mul(a,1/Math.hypot(...a)),mulv=(M,a)=>M.map(r=>dot(r,a));
 const SHAPES=['circle','square','triangle','diamond'],PAL=['#34d399','#f472b6','#fb923c','#a78bfa','#2dd4bf','#f87171'];
 const DEF=()=>[{k:'SOZ',shape:'square',col:'#ef4444',on:true},{k:'IZ',shape:'triangle',col:'#a855f7',on:true},{k:'Language',shape:'circle',col:'#8fd0ff',on:true},{k:'Motor',shape:'circle',col:'#ffd43b',on:true}];
-const S={vol:null,pts:[],flip:[1,1,1],rad:true,sel:-1,cur:[0,0,0],hide:new Set(),open:new Set(),ready:false,surf:{},view:'3d',rot:[-1.3,.4],zoom:1,lbl:false,
+const S={vol:null,pts:[],flip:[1,1,1],rad:true,sel:-1,cur:[0,0,0],hide:new Set(),open:new Set(),ready:false,surf:{},view:'3d',rot:[0,.12],zoom:1,lbl:false,
  props:DEF()};
 try{const c=JSON.parse(localStorage.getItem('ieegrev.cfg2'));if(c){S.props=c.props;S.rad=c.rad}}catch{}
 const cfg=()=>{try{localStorage.setItem('ieegrev.cfg2',JSON.stringify({props:S.props,rad:S.rad}))}catch{}persist()};
@@ -89,9 +89,11 @@ function dA(){const p=S.pts[S.sel],m=$('#amsg');
  m.textContent=p.n+' on '+p.e+'. Maximum deviation from the fitted axis: '+a.dev.toFixed(1)+' mm'+(a.dev>1.5?' (bent electrode?)':'');
  const t=Math.abs(a.d[2])<.9?[0,0,1]:[1,0,0],b=nrm(sub(t,mul(a.d,dot(t,a.d)))),c=crs(a.d,b),len=Math.hypot(...sub(a.P[a.P.length-1].p,a.P[0].p)),fov=Math.max(len+30,60);
  plane($('#a0'),a.m,a.d,b,fov);plane($('#a1'),a.m,a.d,c,fov);plane($('#a2'),p.p,b,c,60)}
-function d3(){const cv=$('#c3d'),x=cv.getContext('2d'),W=cv.width,H=cv.height;x.fillStyle='#0a0e14';x.fillRect(0,0,W,H);S._pj=[];if(!S.pts.length)return;
- const C=ctr(),[ax,ay]=S.rot,cy=Math.cos(ay),sy=Math.sin(ay),cx=Math.cos(ax),sx=Math.sin(ax),R=Math.max(...S.pts.map(p=>Math.hypot(...sub(p.p,C))))||1,k=S.zoom*Math.min(W,H)/(2.2*R);
- const pj=p=>{let[a,b,c]=sub(p,C);[a,c]=[a*cy+c*sy,-a*sy+c*cy];[b,c]=[b*cx-c*sx,b*sx+c*cx];return{X:W/2+a*k,Y:H/2-b*k,z:c}};
+function d3(){const cv=$('#c3d'),x=cv.getContext('2d'),W=cv.width,H=cv.height;x.fillStyle='#0a0e14';x.fillRect(0,0,W,H);S._pj=[];
+ const[h,t]=S.rot,ch=Math.cos(h),sh=Math.sin(h),ct=Math.cos(t),st=Math.sin(t),d=[ct*ch,ct*sh,-st],u=[st*ch,st*sh,ct],r=crs(d,u);
+ for(const[l,v]of[['R',[1,0,0]],['L',[-1,0,0]],['A',[0,1,0]],['P',[0,-1,0]],['S',[0,0,1]],['I',[0,0,-1]]]){const X=58+dot(v,r)*36,Y=H-58-dot(v,u)*36;x.globalAlpha=dot(v,d)<0?1:.4;x.strokeStyle='#4a586c';x.lineWidth=1.5;x.beginPath();x.moveTo(58,H-58);x.lineTo(X,Y);x.stroke();x.fillStyle='#cbd5e1';x.font='bold 13px system-ui';x.fillText(l,X-4,Y+4)}x.globalAlpha=1;
+ if(!S.pts.length)return;
+ const C=ctr(),R=Math.max(...S.pts.map(p=>Math.hypot(...sub(p.p,C))))||1,k=S.zoom*Math.min(W,H)/(2.2*R),pj=p=>{const q=sub(p,C);return{X:W/2+dot(q,r)*k,Y:H/2-dot(q,u)*k,z:-dot(q,d)}};
  x.strokeStyle='#4a586c';x.lineWidth=1.5;
  for(const e of eles()){if(S.hide.has(e)||S.surf[e])continue;const P=S.pts.filter(p=>p.e==e).sort((a,b)=>a.i-b.i);if(P.length<2)continue;const a=pj(P[0].p),b=pj(P[P.length-1].p);x.beginPath();x.moveTo(a.X,a.Y);x.lineTo(b.X,b.Y);x.stroke();
   if(S.lbl){x.fillStyle='#98a6ba';x.font='12px system-ui';x.fillText(e,b.X+6,b.Y)}}
@@ -182,11 +184,16 @@ for(const id of['t0','t1','t2']){const cv=$('#'+id);
  cv.onwheel=e=>{e.preventDefault();S.cur=add(S.cur,mul(crs(cv._g.u,cv._g.v),e.deltaY>0?-1:1));draw()}}
 {const c=$('#c3d');let d=null;
  c.onpointerdown=e=>{d={x:e.clientX,y:e.clientY,m:0};c.setPointerCapture(e.pointerId)};
- c.onpointermove=e=>{if(!d)return;const dx=e.clientX-d.x,dy=e.clientY-d.y;d.m+=Math.abs(dx)+Math.abs(dy);S.rot[1]+=dx*.01;S.rot[0]+=dy*.01;d.x=e.clientX;d.y=e.clientY;draw()};
+ c.onpointermove=e=>{if(!d)return;const dx=e.clientX-d.x,dy=e.clientY-d.y;d.m+=Math.abs(dx)+Math.abs(dy);S.rot[0]-=dx*.01;S.rot[1]=Math.max(-1.5708,Math.min(1.5708,S.rot[1]+dy*.01));d.x=e.clientX;d.y=e.clientY;draw()};
  c.onpointerup=e=>{if(d&&d.m<4){const r=c.getBoundingClientRect(),X=(e.clientX-r.left)*c.width/r.width,Y=(e.clientY-r.top)*c.height/r.height;let b=-1,bd=14;for(const q of S._pj||[]){const t=Math.hypot(q.X-X,q.Y-Y);if(t<bd){bd=t;b=q.i}}if(b>=0)selp(b)}d=null};
  c.onwheel=e=>{e.preventDefault();S.zoom*=e.deltaY>0?.9:1.1;draw()}}
 $('#ea').onclick=()=>{S.open.size<eles().length?eles().forEach(e=>S.open.add(e)):S.open.clear();renderTbl()};
 $('#ap').onclick=()=>{const k=$('#np').value.replace(/[,\n]/g,' ').trim();if(!k)return;if(S.props.some(q=>q.k.toLowerCase()==k.toLowerCase()))return note('A property named '+k+' already exists.',1);S.props.push({k,shape:'circle',col:PAL[S.props.length%PAL.length],on:true});$('#np').value='';cfg();ui()};
+function rot3(a,b){const h=S.rot[0],h1=a-Math.round((a-h)/(2*Math.PI))*2*Math.PI,t1=Math.max(-1.5708,Math.min(1.5708,b)),t0=S.rot[1],T0=performance.now();
+ const f=T=>{const k=Math.min(1,(T-T0)/250),e=k*(2-k);S.rot=[h+(h1-h)*e,t0+(t1-t0)*e];if(S.view=='3d')d3();if(k<1)requestAnimationFrame(f)};requestAnimationFrame(f)}
+$('#rl').onclick=()=>rot3(S.rot[0]+Math.PI/6,S.rot[1]);$('#rr').onclick=()=>rot3(S.rot[0]-Math.PI/6,S.rot[1]);
+$('#tu').onclick=()=>rot3(S.rot[0],S.rot[1]+.26);$('#td').onclick=()=>rot3(S.rot[0],S.rot[1]-.26);
+{const PV={left:[0,0],right:[Math.PI,0],front:[-Math.PI/2,0],back:[Math.PI/2,0],top:[Math.PI/2,Math.PI/2],bottom:[-Math.PI/2,-Math.PI/2]};$('#pv').onchange=e=>{const v=PV[e.target.value];if(v)rot3(...v);e.target.value=''}}
 $('#bs').onclick=()=>guard(async()=>{await prog('Packing session…');dl(new Blob([await pack()]),'ieeg_session.ieegrev')});
 $('#bb').onclick=()=>guard(async()=>{await prog('Saving in browser…');const u=await pack(),L=lsGet(),id=L.reduce((m,s)=>Math.max(m,s.id),0)+1;await kv('readwrite',o=>o.put(u,id));L.push({id,at:new Date().toISOString().slice(0,16).replace('T',' ')});localStorage.setItem('ieegrev.ses',JSON.stringify(L));sesList();note('Saved in this browser as Session '+id+'.')});
 $('#bx').onclick=()=>xl(0);$('#bt').onclick=()=>xl(1);

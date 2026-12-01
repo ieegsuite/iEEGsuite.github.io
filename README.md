@@ -44,7 +44,7 @@ Browser tools for intracranial EEG (sEEG and subdural), hosted as a static site 
 ## Using the page
 
 **Views** (tabs above the images)
-- *3D electrodes:* drag to rotate, scroll to zoom, click a contact to select it. Depth electrodes are drawn with a shaft line.
+- *3D electrodes:* drag to rotate, scroll to zoom, click a contact to select it. Depth electrodes are drawn with a shaft line. *Rotate left/right* turns the view by 30 degrees, *Tilt* raises or lowers the viewpoint, and *Preset view* jumps to the left side, right side, front, back, top or bottom. The letters in the lower-left corner (R, L, A, P, S, I = right, left, anterior, posterior, superior, inferior) show the current orientation; the view starts from the left side.
 - *T1 planes:* axial, coronal and sagittal slices. Click to move the crosshair, scroll to change slice. Contacts near the slice are drawn fully, nearby ones faintly. Display is radiological (R on the left) by default; this can be changed under *Display*.
 - *Along electrode:* for the selected depth electrode, two slices that contain the electrode axis and one slice across it at the selected contact. Use *Previous/Next contact* to walk along the electrode. The axis is a straight-line fit through the contacts; the deviation is shown.
 
