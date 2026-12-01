@@ -117,7 +117,7 @@ function nmBox(q){const nm=E('input',{value:q.k,className:'nm',title:'Click to r
 const grip=n=>E('span',{className:'grip',textContent:'⠿',title:'Drag to reorder',draggable:true,ondragstart:()=>{S.drag=n}});
 function renderProps(){$('#props').replaceChildren(...S.props.map((q,n)=>{const cb=E('input',{type:'checkbox',checked:q.on,title:'Show',onchange:()=>{q.on=cb.checked;cfg();ui()}}),
  opt=(L,v)=>L.map(o=>E('option',{value:o,textContent:o,selected:v==o})),s=E('select',{title:'Shape',onchange:()=>{q.shape=s.value;cfg();draw()}},...opt(SHAPES,q.shape)),c=E('input',{type:'color',title:'Color',value:q.col,oninput:()=>{q.col=c.value;cfg();draw()}}),nm=nmBox(q);
- return E('div',{className:'row',ondragover:e=>e.preventDefault(),ondrop:()=>mv(S.drag,n)},grip(n),cb,nm,s,c)}))}
+ return E('div',{className:'row',ondragover:e=>e.preventDefault(),ondrop:()=>mv(S.drag,n)},grip(n),cb,nm,s,c,E('button',{textContent:'✕',title:'Remove property',onclick:()=>{if(!confirm('Remove the property "'+q.k+'" and its values for all contacts?'))return;S.pts.forEach(p=>delete p.v[q.k]);S.props.splice(n,1);cfg();ui()}}))}))}
 function check(){const w=[],V=S.vol;if(S.pts.length){const cx=V?cen(V)[0]:0,bad=[];
  for(const e of eles()){const s=e[0].toUpperCase();if(s!='L'&&s!='R')continue;const P=S.pts.filter(p=>p.e==e);if(P.filter(p=>(p.p[0]-cx)*(s=='L'?1:-1)>0).length>P.length/2)bad.push(e)}
  if(bad.length)w.push('Left/right mismatch between electrode letter and x position: '+bad.join(', ')+'. Try the flip toggles.');
