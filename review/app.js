@@ -114,8 +114,8 @@ function ren(q,inp){const k=inp.value.replace(/[,\n]/g,' ').trim();if(!k||k==q.k
 function nmBox(q){const nm=E('input',{value:q.k,className:'nm',title:'Click to rename',size:Math.max(3,q.k.length),oninput:()=>{nm.size=Math.max(3,nm.value.length)},onchange:()=>ren(q,nm)});return nm}
 const grip=n=>E('span',{className:'grip',textContent:'⠿',title:'Drag to reorder',draggable:true,ondragstart:()=>{S.drag=n}});
 function renderProps(){$('#props').replaceChildren(...S.props.map((q,n)=>{const cb=E('input',{type:'checkbox',checked:q.on,title:'Show',onchange:()=>{q.on=cb.checked;cfg();ui()}}),
- opt=(L,v)=>L.map(o=>E('option',{value:o,textContent:o,selected:v==o})),s=E('select',{onchange:()=>{q.shape=s.value;cfg();draw()}},...opt(SHAPES,q.shape)),c=E('input',{type:'color',value:q.col,oninput:()=>{q.col=c.value;cfg();draw()}}),nm=nmBox(q);
- return E('div',{className:'row',ondragover:e=>e.preventDefault(),ondrop:()=>mv(S.drag,n)},grip(n),cb,nm,...(q.mode=='shape'?[s]:[]),c)}))}
+ opt=(L,v)=>L.map(o=>E('option',{value:o,textContent:o,selected:v==o})),m=E('select',{title:'Marker type',onchange:()=>{q.mode=m.value;cfg();ui()}},...opt(['shape','color'],q.mode)),s=E('select',{onchange:()=>{q.shape=s.value;cfg();draw()}},...opt(SHAPES,q.shape)),c=E('input',{type:'color',value:q.col,oninput:()=>{q.col=c.value;cfg();draw()}}),nm=nmBox(q);
+ return E('div',{className:'row',ondragover:e=>e.preventDefault(),ondrop:()=>mv(S.drag,n)},grip(n),cb,nm,m,...(q.mode=='shape'?[s]:[]),c)}))}
 function check(){const w=[],V=S.vol;if(S.pts.length){const cx=V?cen(V)[0]:0,bad=[];
  for(const e of eles()){const s=e[0].toUpperCase();if(s!='L'&&s!='R')continue;const P=S.pts.filter(p=>p.e==e);if(P.filter(p=>(p.p[0]-cx)*(s=='L'?1:-1)>0).length>P.length/2)bad.push(e)}
  if(bad.length)w.push('Left/right mismatch between electrode letter and x position: '+bad.join(', ')+'. Try the flip toggles.');
