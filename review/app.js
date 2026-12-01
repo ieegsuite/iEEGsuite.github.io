@@ -99,17 +99,22 @@ function draw(){['3d','t1','ax'].forEach(v=>$('#v'+v).hidden=v!=S.view);document
 
 /* ---------- panels ---------- */
 function selp(i){S.sel=i;if(i>=0){S.cur=[...S.pts[i].p];S.open.add(S.pts[i].e)}renderTbl();draw()}
-function renderTbl(){const on=S.props.filter(q=>q.on),T=$('#tbl'),rows=[E('tr',{},E('th',{textContent:'Contact'}),...on.map(q=>E('th',{textContent:q.k})))];
+function renderTbl(){const on=S.props.filter(q=>q.on),T=$('#tbl'),rows=[E('tr',{},E('th',{textContent:'Contact'}),...on.map(q=>{const n=S.props.indexOf(q),nm=E('input',{value:q.k,className:'nm',title:'Click to rename',onchange:()=>ren(q,nm)});return E('th',{ondragover:e=>e.preventDefault(),ondrop:()=>mv(S.drag,n)},grip(n),nm)}))];
  for(const e of eles()){const open=S.open.has(e),P=S.pts.map((p,i)=>[p,i]).filter(([p])=>p.e==e).sort((a,b)=>a[0].i-b[0].i),
-  tg=E('button',{textContent:(open?'▾ ':'▸ ')+e+' ('+P.length+')',onclick:()=>{open?S.open.delete(e):S.open.add(e);renderTbl()}}),
+  tg=E('button',{textContent:open?'▾':'▸',className:'tri',title:open?'Close':'Open',onclick:()=>{open?S.open.delete(e):S.open.add(e);renderTbl()}}),
   ty=E('select',{title:'Electrode type',onchange:()=>{S.surf[e]=ty.value=='subdural';draw()}},E('option',{value:'depth',textContent:'Depth',selected:!S.surf[e]}),E('option',{value:'subdural',textContent:'Subdural',selected:!!S.surf[e]})),
   sh=E('input',{type:'checkbox',checked:!S.hide.has(e),title:'Show in views',onchange:()=>{sh.checked?S.hide.delete(e):S.hide.add(e);draw()}});
-  rows.push(E('tr',{className:'eh'},E('td',{colSpan:on.length+1},E('div',{className:'row'},tg,ty,E('label',{},sh,' show')))));
+  rows.push(E('tr',{className:'eh'},E('td',{colSpan:on.length+1},E('div',{className:'row'},tg,E('b',{textContent:e+' ('+P.length+')'}),ty,E('label',{},sh,' show in views')))));
   if(open)for(const[p,i]of P)rows.push(E('tr',{className:i==S.sel?'sel':'',onclick:()=>selp(i)},E('td',{textContent:p.n}),...on.map(q=>{const c=E('input',{type:'checkbox',checked:p.v[q.k]===1,title:q.k,onclick:ev=>ev.stopPropagation(),onchange:()=>{p.v[q.k]=c.checked?1:0;draw()}});return E('td',{},c)})))}
  T.replaceChildren(...rows);$('#ea').textContent=S.open.size<eles().length?'Open all':'Close all';const r=T.querySelector('tr.sel');if(r)r.scrollIntoView({block:'nearest'})}
-function renderProps(){$('#props').replaceChildren(...S.props.map(q=>{const cb=E('input',{type:'checkbox',checked:q.on,onchange:()=>{q.on=cb.checked;cfg();ui()}}),
- opt=(L,v)=>L.map(o=>E('option',{value:o,textContent:o,selected:v==o})),m=E('select',{onchange:()=>{q.mode=m.value;cfg();draw()}},...opt(['shape','color'],q.mode)),s=E('select',{onchange:()=>{q.shape=s.value;cfg();draw()}},...opt(SHAPES,q.shape)),c=E('input',{type:'color',value:q.col,oninput:()=>{q.col=c.value;cfg();draw()}});
- return E('div',{className:'row'},E('label',{},cb,' '+q.k),m,s,c)}))}
+function mv(a,b){if(a==null||a==b||b<0||b>=S.props.length)return;S.props.splice(b,0,S.props.splice(a,1)[0]);cfg();ui()}
+function ren(q,inp){const k=inp.value.replace(/[,\n]/g,' ').trim();if(!k||k==q.k){inp.value=q.k;return}
+ if(S.props.some(o=>o!==q&&o.k.toLowerCase()==k.toLowerCase())){note('A property named '+k+' already exists.',1);inp.value=q.k;return}
+ S.pts.forEach(p=>{if(q.k in p.v){p.v[k]=p.v[q.k];delete p.v[q.k]}});q.k=k;cfg();ui()}
+const grip=n=>E('span',{className:'grip',textContent:'⠿',title:'Drag to reorder',draggable:true,ondragstart:()=>{S.drag=n}});
+function renderProps(){$('#props').replaceChildren(...S.props.map((q,n)=>{const cb=E('input',{type:'checkbox',checked:q.on,title:'Show',onchange:()=>{q.on=cb.checked;cfg();ui()}}),
+ opt=(L,v)=>L.map(o=>E('option',{value:o,textContent:o,selected:v==o})),m=E('select',{onchange:()=>{q.mode=m.value;cfg();draw()}},...opt(['shape','color'],q.mode)),s=E('select',{onchange:()=>{q.shape=s.value;cfg();draw()}},...opt(SHAPES,q.shape)),c=E('input',{type:'color',value:q.col,oninput:()=>{q.col=c.value;cfg();draw()}}),nm=E('input',{value:q.k,className:'nm',title:'Click to rename',onchange:()=>ren(q,nm)});
+ return E('div',{className:'row',ondragover:e=>e.preventDefault(),ondrop:()=>mv(S.drag,n)},grip(n),cb,nm,E('button',{textContent:'▲',title:'Move up',onclick:()=>mv(n,n-1)}),E('button',{textContent:'▼',title:'Move down',onclick:()=>mv(n,n+1)}),m,s,c)}))}
 function check(){const w=[],V=S.vol;if(S.pts.length){const cx=V?cen(V)[0]:0,bad=[];
  for(const e of eles()){const s=e[0].toUpperCase();if(s!='L'&&s!='R')continue;const P=S.pts.filter(p=>p.e==e);if(P.filter(p=>(p.p[0]-cx)*(s=='L'?1:-1)>0).length>P.length/2)bad.push(e)}
  if(bad.length)w.push('Left/right mismatch between electrode letter and x position: '+bad.join(', ')+'. Try the flip toggles.');
@@ -185,4 +190,6 @@ $('#bx').onclick=()=>xl(0);$('#bt').onclick=()=>xl(1);
 $('#br').onclick=()=>{if(!confirm('Unload the T1 and contacts from this page? Saved sessions are not affected.'))return;S.vol=null;S.pts=[];S.sel=-1;S.hide.clear();$('#msg').replaceChildren();ui()};
 $('#bc').onclick=()=>guard(async()=>{if(!confirm('Clear cache? This deletes all sessions saved in this browser, including any stored T1, and your display settings.'))return;
  await new Promise(r=>{const q=indexedDB.deleteDatabase('ieegrev');q.onsuccess=q.onerror=q.onblocked=r});localStorage.clear();sesList();note('Cache cleared.')});
+{const r=$('#rs'),M=document.querySelector('main');let d=0,w=0;try{const w0=localStorage.getItem('ieegrev.aw');if(w0)M.style.setProperty('--aw',w0+'px')}catch{}
+ r.onpointerdown=e=>{d=1;r.setPointerCapture(e.pointerId)};r.onpointermove=e=>{if(d){w=Math.round(Math.max(280,Math.min(innerWidth-360,innerWidth-e.clientX-16)));M.style.setProperty('--aw',w+'px')}};r.onpointerup=()=>{d=0;if(w)try{localStorage.setItem('ieegrev.aw',w)}catch{}}}
 sesList();ui();done();

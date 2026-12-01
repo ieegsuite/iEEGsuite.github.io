@@ -5,7 +5,7 @@ body{margin:0;background:var(--bg);color:var(--t);font:14px/1.5 system-ui,-apple
 a{color:var(--a);cursor:pointer}
 header{display:flex;gap:.6rem;align-items:baseline;padding:.6rem 1rem;border-bottom:1px solid var(--b);background:var(--p)}
 #banner{background:#33270f;color:#ffdca3;padding:.5rem 1rem;font-size:13px}
-main{display:grid;grid-template-columns:1fr 390px;gap:1rem;padding:1rem}
+main{display:grid;grid-template-columns:1fr 8px var(--aw,390px);gap:.4rem;padding:1rem}
 @media(max-width:900px){main{grid-template-columns:1fr}}
 aside,#stage{min-width:0}
 aside>*{margin-bottom:.9rem}
@@ -43,3 +43,9 @@ details{border:1px solid var(--b);border-radius:8px;padding:.4rem .6rem;margin-b
 aside .sc{max-height:68vh}
 tr.eh td{background:#1d2735;padding:3px 6px}
 input[type=text],#np{background:var(--bg);color:var(--t);border:1px solid var(--b);border-radius:6px;padding:.3rem .5rem;font:inherit}
+@media(max-width:900px){#rs{display:none}}
+#rs{cursor:col-resize;background:var(--b);border-radius:4px;touch-action:none}#rs:hover{background:var(--a)}
+.tri{font-size:22px;line-height:1;padding:.1rem .55rem}.grip{cursor:grab;color:var(--m)}
+.nm{background:transparent;color:var(--t);border:1px solid transparent;border-radius:4px;font:inherit;font-weight:600;width:7em;padding:.1rem .25rem}.nm:hover,.nm:focus{border-color:var(--b);background:var(--bg)}
+#tbl th{position:sticky;top:0;background:var(--p);z-index:2;box-shadow:0 1px 0 var(--b)}
+aside .sc{padding:0}
