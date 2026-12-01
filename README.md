@@ -1,12 +1,113 @@
 # iEEG Suite
 
-Static site for GitHub Pages: `index.html` (landing), `review/` (Review iEEG v1), `plan/` (placeholder for the sEEG Map integration), `vendor/` (fflate and SheetJS, copied locally; no CDN).
+Browser tools for intracranial EEG (sEEG and subdural), hosted as a static site on GitHub Pages: https://ieegsuite.github.io/
 
-## Deploy
-Create the repository `ieegsuite`, upload these files to the root, then Settings > Pages > deploy from the main branch (root).
+| Part | Status |
+|---|---|
+| **Review iEEG** (`review/`) | Version 1, described below. |
+| **Plan iEEG** (`plan/`) | Placeholder. Planning is still done in the original sEEG Map at https://seegmap.github.io, which will be integrated here. |
 
-## Review iEEG v1
-Drop the T1 (.nii/.nii.gz), contacts (.pom), property table (.xlsx/.csv) or a .ieegrev session. File type is detected from content; file names are never read or stored.
-Privacy: header fields cleared (db_name, descrip, aux_file, intent_name, extensions), POM reduced to labels and XYZ, no network requests after load (meta CSP), "Clear cache" deletes saved sessions.
-Known limits: the T1 still shows the face (defacing is v2); NIfTI-1 little-endian only; the POM coordinates are assumed to be in the T1 world space (use the flip toggles and the warnings if not).
-Third-party: fflate (MIT), SheetJS Community Edition 0.18.5 (Apache-2.0); licenses in `vendor/`.
+**Research software only. Not for clinical decisions.** Review iEEG runs entirely in your browser. Files are never uploaded.
+
+## Review iEEG: quick start
+
+1. Open the Review iEEG page (Chrome, Edge or Firefox).
+2. Drop your files on the import box at the top, or click it to choose files. You can drop several at once, in any order, except that the contacts must be loaded before the property table. File type is detected from the content, not the name.
+   - the **T1** (`.nii` or `.nii.gz`)
+   - the **contacts** (`.pom`)
+   - a **property table** (`.xlsx` or `.csv`), optional
+   - or a saved **session** (`.ieegrev`)
+3. Review the contacts in the three views, tick properties per contact in the table on the right, then save a session or export a spreadsheet.
+
+## Input files
+
+**T1 (NIfTI).** NIfTI-1, little-endian, `.nii` or `.nii.gz`. DICOM is not read: convert it first (for example with dcm2niix). Identifying header fields are removed on load (see Privacy).
+
+**Contacts (Curry POM).** Only the contact labels and XYZ coordinates are read; everything else in the file is discarded.
+- A label such as `LFAM3` is split into electrode `LFAM` and contact number `3`.
+- Coordinates are assumed to be in the T1's own coordinate space (millimetres, as in the NIfTI header). If contacts look misplaced, use the **Flip coordinates** boxes under *Display*. The page warns when an electrode's L/R letter disagrees with its side, and when contacts fall outside the T1.
+- For depth electrodes, contact 1 is assumed to be the deepest.
+
+**Property table.** The first sheet is used. One row per contact.
+
+| Name | SOZ | IZ | Language | Motor |
+|---|---|---|---|---|
+| LFAM1 | yes | no | | no |
+| LFAM2 | yes | yes | no | |
+
+- `Name` must match the contact labels (not case-sensitive).
+- Values: `yes`/`no` (also `y`/`n`, `1`/`0`, `true`/`false`). Blank means unknown.
+- Columns called Name, Contact, Electrode, X, Y, Z are not treated as properties. Any other column becomes a property.
+- Contacts without a row, and rows without a contact, are reported after import.
+- *Template xlsx* downloads a table with all your contact names to fill in.
+
+## Using the page
+
+**Views** (tabs above the images)
+- *3D electrodes:* drag to rotate, scroll to zoom, click a contact to select it. Depth electrodes are drawn with a shaft line.
+- *T1 planes:* axial, coronal and sagittal slices. Click to move the crosshair, scroll to change slice. Contacts near the slice are drawn fully, nearby ones faintly. Display is radiological (R on the left) by default; this can be changed under *Display*.
+- *Along electrode:* for the selected depth electrode, two slices that contain the electrode axis and one slice across it at the selected contact. Use *Previous/Next contact* to walk along the electrode. The axis is a straight-line fit through the contacts; the deviation is shown.
+
+**Electrode table (right side)**
+- Each electrode is a row. Click the triangle to open it and see its contacts; *Open all / Close all* does this for every electrode.
+- *Depth / Subdural:* chosen automatically from how straight the contacts are. Change it if the guess is wrong. Subdural electrodes have no shaft line and no *Along electrode* view.
+- *Show in views:* hides or shows that electrode in all views.
+- Tick a property box to mark it present for a contact.
+- Click a contact row to select it.
+- Drag the thin bar between the images and the table to change the table width.
+
+**Properties and legend** (drop-down above the table)
+- Click a name to rename it (in the legend or in the table header). Drag the ⠿ handle to reorder.
+- Untick a property to hide its column and its marker.
+- Shape properties (SOZ, IZ by default) change the marker shape; colour properties (Language light blue, Motor yellow by default) change the marker colour. Contacts with two colours are split. Contacts with no data are drawn smaller.
+- *Add property* creates a new column (a colour property). Pick its colour with the colour box.
+
+## Saving and exporting
+
+- **Save session file:** one `.ieegrev` file (a zip) with the T1, contacts, properties and display settings. Drop it on the page to restore everything.
+- **Save in browser:** keeps a session in this browser (IndexedDB), listed under *Saved sessions*.
+- **Export xlsx:** one row per contact with all properties. It can be imported again.
+- **Unload data:** clears the T1 and contacts from the page (saved sessions are kept).
+- **Clear cache:** deletes all sessions saved in the browser and your display settings, after a confirmation.
+
+## Privacy
+
+- Everything runs in the browser. After the page loads it makes no network requests; a Content-Security-Policy tag enforces this, and the two libraries are included in `vendor/` (no CDN).
+- File names are never read, shown or stored. Downloads use fixed generic names.
+- T1 header fields that can hold identifiers are cleared on load (data type string, database name, description, auxiliary file, intent name) and header extensions are dropped.
+- The POM is reduced to contact labels and coordinates.
+- Browser storage holds only scrubbed data: sessions, display settings and panel width.
+- **Version 1 does not remove the face from the T1 image.** Session files and browser-saved sessions therefore still contain a recognisable face. Do not share them as de-identified. Defacing is planned for version 2.
+- The page cannot control your operating system's recent-files list, the file picker's last folder, or browser crash recovery.
+
+## Known limitations
+
+- Face still visible in the T1 (see above).
+- NIfTI-1 little-endian only; no DICOM.
+- The assumption that POM coordinates are already in T1 space is not verified by the page beyond the warnings above.
+- Drag-and-drop reordering and resizing may not work on touch screens.
+- The 3D view is a simple projection and does not show a brain surface.
+- Supported browsers: current Chrome, Edge and Firefox.
+
+## Planned
+
+- **v2:** automatic defacing of the T1 in the browser.
+- **v3:** 3D view with a brain surface, from a FreeSurfer surface or generated in the browser.
+- Integration of the planning tool as Plan iEEG.
+
+## Repository layout and deployment
+
+```
+index.html        landing page (Plan iEEG / Review iEEG)
+plan/             placeholder for the planning tool
+review/           Review iEEG (index.html, app.js)
+assets/style.css  shared styles
+vendor/           fflate and SheetJS, with their licenses
+```
+
+It is a plain static site with no build step. To host your own copy, create a repository, upload these files to the root and enable GitHub Pages for the main branch.
+
+## Third-party code
+
+- fflate (MIT) for zip files.
+- SheetJS Community Edition 0.18.5 (Apache-2.0) for xlsx and csv.
