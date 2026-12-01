@@ -1,7 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { useStore } from "../store/useStore";
-import { hasStoredSession, clearSession, getStoredSessionFigure } from "../db/db";
+import { hasStoredSession, clearSession, getStoredSessionFigure, startNewPlan, savePlanToDb } from "../db/db";
 import type { AppConfig, FigureId, IeegPlanFile } from "../types";
 import { FIGURES, loadFigurePref } from "../lib/figures";
 import FigureSegmented from "../components/FigureSegmented";
@@ -37,10 +35,7 @@ function Section({ title, blurb, children }: { title: string; blurb: string; chi
 }
 
 function MapSection() {
-  const navigate = useNavigate();
-  const newPlan = useStore((s) => s.newPlan);
-  const loadPlanFile = useStore((s) => s.loadPlanFile);
-  const hydrateFromDB = useStore((s) => s.hydrateFromDB);
+  const go = () => window.location.assign(`${import.meta.env.BASE_URL}ieegmap/`);
   const fileRef = useRef<HTMLInputElement>(null);
   const [found, setFound] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -54,10 +49,10 @@ function MapSection() {
 
   const onNew = async () => {
     if (found && !window.confirm("Starting a new plan will discard the previous session. Continue?")) return;
-    await newPlan(fig);
-    navigate("/planner");
+    await startNewPlan(fig);
+    go();
   };
-  const onRestore = async () => { await hydrateFromDB(); navigate("/planner"); };
+  const onRestore = () => go();
   const onDiscard = async () => {
     if (!window.confirm("Discard the previous plan stored in this browser?")) return;
     await clearSession(); setFound(false); setSessFig(null);
@@ -69,8 +64,8 @@ function MapSection() {
     try {
       const parsed = JSON.parse(await file.text()) as IeegPlanFile;
       if (!Array.isArray(parsed.electrodes)) throw new Error("File does not look like an iEEGmap (.ieegmap) project.");
-      loadPlanFile(parsed);
-      navigate("/planner");
+      await savePlanToDb(parsed);
+      go();
     } catch (x) {
       setErr(x instanceof Error ? x.message : "Could not read that file.");
     } finally {
@@ -109,7 +104,7 @@ function ReviewSection() {
   const [err, setErr] = useState<string | null>(null);
   useEffect(() => { hasReviewSession().then(setFound); }, []);
 
-  const open = () => window.location.assign("./review/");
+  const open = () => window.location.assign(`${import.meta.env.BASE_URL}ieegreview/`);
   const onNew = async () => {
     if (found && !window.confirm("Starting a new review will discard the previous session. Continue?")) return;
     await clearReviewSession();

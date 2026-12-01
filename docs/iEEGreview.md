@@ -93,4 +93,4 @@ Review intracranial EEG results per contact on the patient's T1. **For intracran
 ## Third-party code
 
 - fflate (MIT) for zip files.
-- SheetJS Community Edition 0.18.5 (Apache-2.0) for xlsx and csv. Licenses are in `public/review/vendor/`.
+- SheetJS Community Edition 0.18.5 (Apache-2.0) for xlsx and csv. Licenses are in `public/ieegreview/vendor/`.

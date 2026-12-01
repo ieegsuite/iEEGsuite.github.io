@@ -1,8 +1,20 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
+import { resolve } from 'node:path'
 
-// Relative base: works at https://ieegsuite.github.io/ and under any sub-path.
+// The site is served from the domain root (https://ieegsuite.github.io/):
+//   /            welcome page          (index.html)
+//   /ieegmap/    planner               (ieegmap/index.html)
+//   /ieegreview/ review tool           (public/ieegreview, plain files)
 export default defineConfig({
   plugins: [react()],
-  base: './',
+  base: '/',
+  build: {
+    rollupOptions: {
+      input: {
+        main: resolve(__dirname, 'index.html'),
+        ieegmap: resolve(__dirname, 'ieegmap/index.html'),
+      },
+    },
+  },
 })

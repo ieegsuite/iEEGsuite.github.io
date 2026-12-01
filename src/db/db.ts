@@ -1,5 +1,6 @@
 import Dexie, { type Table } from "dexie";
-import type { AnatomyRecord, Electrode, FigureId, FreehandSketch, TextAnnotation } from "../types";
+import { isFigureId, saveFigurePref } from "../lib/figures";
+import type { AnatomyRecord, Electrode, FigureId, FreehandSketch, IeegPlanFile, TextAnnotation } from "../types";
 
 export interface SessionMeta {
   key: string; // fixed key "current"
@@ -76,5 +77,33 @@ export async function clearSession(): Promise<void> {
     await db.sketches.clear();
     await db.texts.clear();
     await db.session.clear();
+  });
+}
+
+/** Starts an empty plan on the given figure (used by the welcome page before opening the planner). */
+export async function startNewPlan(figure: FigureId): Promise<void> {
+  saveFigurePref(figure);
+  await db.transaction("rw", db.electrodes, db.session, db.sketches, db.texts, async () => {
+    await db.electrodes.clear();
+    await db.sketches.clear();
+    await db.texts.clear();
+    await db.session.clear();
+    await db.session.put({ key: "current", patientLabel: "", planNotes: "", figure, updatedAt: new Date().toISOString() });
+  });
+}
+
+/** Stores an imported .ieegmap project as the current session (the planner loads it on open). */
+export async function savePlanToDb(file: IeegPlanFile): Promise<void> {
+  const figure: FigureId = isFigureId(file.figure) ? file.figure : "legacy";
+  saveFigurePref(figure);
+  await db.transaction("rw", db.electrodes, db.session, db.sketches, db.texts, async () => {
+    await db.electrodes.clear();
+    await db.electrodes.bulkAdd(file.electrodes);
+    await db.sketches.clear();
+    await db.sketches.bulkAdd(file.sketches ?? []);
+    await db.texts.clear();
+    await db.texts.bulkAdd(file.texts ?? []);
+    await db.session.clear();
+    await db.session.put({ key: "current", patientLabel: file.patientLabel ?? "", planNotes: file.planNotes ?? "", figure, updatedAt: new Date().toISOString() });
   });
 }

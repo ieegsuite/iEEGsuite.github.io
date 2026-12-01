@@ -1,8 +1,7 @@
 import { useEffect } from "react";
-import { NavLink, Route, Routes, useLocation } from "react-router-dom";
+import { Navigate, NavLink, Route, Routes } from "react-router-dom";
 import { useStore } from "./store/useStore";
 import { clearSession } from "./db/db";
-import Home from "./pages/Home";
 import Planner from "./pages/Planner";
 import Settings from "./pages/Settings";
 import AnatomyLibraryPage from "./pages/AnatomyLibrary";
@@ -18,7 +17,6 @@ export default function App() {
     await clearSession();
     await newPlan();
   };
-  const location = useLocation();
 
   useEffect(() => {
     loadConfigs();
@@ -26,11 +24,9 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const isHome = location.pathname === "/";
-
   return (
     <div style={{ minHeight: "100%", display: "flex", flexDirection: "column" }}>
-      {!isHome && (
+      {(
         <header
           style={{
             display: "flex",
@@ -44,10 +40,10 @@ export default function App() {
             zIndex: 20,
           }}
         >
-          <NavLink to="/" style={{ display: "flex", alignItems: "center", gap: 9, textDecoration: "none", color: "var(--ink)" }}>
+          <a href={import.meta.env.BASE_URL} title="iEEGsuite home" style={{ display: "flex", alignItems: "center", gap: 9, textDecoration: "none", color: "var(--ink)" }}>
             <Mark size={22} />
             <span style={{ fontWeight: 700, fontSize: 15, letterSpacing: "-0.01em" }}>iEEGmap</span>
-          </NavLink>
+          </a>
           <nav style={{ display: "flex", gap: 4, alignItems: "center" }}>
             <NavTab to="/planner">Planner</NavTab>
             <NavTab to="/settings">Settings</NavTab>
@@ -60,7 +56,7 @@ export default function App() {
       )}
       <main style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column" }}>
         <Routes>
-          <Route path="/" element={<Home />} />
+          <Route path="/" element={<Navigate to="/planner" replace />} />
           <Route path="/planner" element={<Planner />} />
           <Route path="/settings" element={<Settings />} />
           <Route path="/settings/anatomy" element={<AnatomyLibraryPage />} />

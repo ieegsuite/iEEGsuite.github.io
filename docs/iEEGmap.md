@@ -3,15 +3,9 @@
 Interactive 2D stereoelectroencephalography (iEEG) planning tool for epilepsy surgery
 planning. Entirely browser-based: no backend, no authentication, no cloud dependency.
 
-https://ieegmap.github.io/
+https://ieegsuite.github.io/ieegmap/
 
 **For iEEG planning only. Not intended to replace physician assessment or approved for clinical use.**
-
-Created by [Serdar Akkol, MD PhD](https://sakkol.github.io) at Comprehensive Epilepsy Center of Duke University.
-
-Please contact for any questions or feedback!
-
-Build using Anthropic Claude Sonnet 5 and ChatGPT - beware of errors.
 
 ## Stack
 
@@ -176,7 +170,7 @@ the CSV after you change it.
 
 These drive the app without needing a rebuild for content changes (only a redeploy):
 
-- `app-config.json` — Home screen contact/institution block.
+- `app-config.json` — welcome-page contact block.
 - `brain-regions.json` — quadrant bounding boxes (measured from the shipped
   `brain-template.png`) used to auto-place lateral-medial electrodes from a parsed
   4-letter code (e.g. `LTMI`).
