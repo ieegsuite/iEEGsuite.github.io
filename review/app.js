@@ -1,0 +1,181 @@
+'use strict';
+const $=s=>document.querySelector(s),E=(t,p={},...c)=>{const e=Object.assign(document.createElement(t),p);e.append(...c);return e};
+const add=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]],sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],mul=(a,s)=>[a[0]*s,a[1]*s,a[2]*s],dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],crs=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],nrm=a=>mul(a,1/Math.hypot(...a)),mulv=(M,a)=>M.map(r=>dot(r,a));
+const SHAPES=['circle','square','triangle','diamond'],PAL=['#3b82f6','#f59e0b','#10b981','#ef4444','#a855f7','#14b8a6'];
+const S={vol:null,pts:[],flip:[1,1,1],rad:true,sel:-1,cur:[0,0,0],hide:new Set(),surf:{},view:'3d',rot:[-1.3,.4],zoom:1,lbl:false,
+ props:[{k:'SOZ',mode:'shape',shape:'square',col:'#ef4444',on:true},{k:'IZ',mode:'shape',shape:'triangle',col:'#a855f7',on:true},{k:'Language',mode:'color',shape:'circle',col:'#3b82f6',on:true},{k:'Motor',mode:'color',shape:'circle',col:'#f59e0b',on:true}]};
+try{const c=JSON.parse(localStorage.getItem('ieegrev.cfg'));if(c){S.props=c.props;S.rad=c.rad}}catch{}
+const cfg=()=>{try{localStorage.setItem('ieegrev.cfg',JSON.stringify({props:S.props,rad:S.rad}))}catch{}};
+const tick=()=>new Promise(r=>setTimeout(r,0));
+async function prog(m,p){$('#load').hidden=false;$('#pm').textContent=m;const g=$('#pg');p==null?g.removeAttribute('value'):g.value=p;await tick()}
+const done=()=>{$('#load').hidden=true};
+const note=(t,bad)=>$('#msg').append(E('div',{textContent:t,className:bad?'bad':''}));
+const pipe=async(u,s)=>new Uint8Array(await new Response(new Blob([u]).stream().pipeThrough(s)).arrayBuffer());
+const gunzip=u=>pipe(u,new DecompressionStream('gzip')),gzip=u=>pipe(u,new CompressionStream('gzip'));
+
+/* ---------- NIfTI-1: parse + de-identify (no file names are ever read) ---------- */
+function inv3(A){const [[a,b,c],[d,e,f],[g,h,i]]=A.map(r=>r.slice(0,3)),D=a*(e*i-f*h)-b*(d*i-f*g)+c*(d*h-e*g);
+ return [[e*i-f*h,c*h-b*i,b*f-c*e],[f*g-d*i,a*i-c*g,c*d-a*f],[d*h-e*g,b*g-a*h,a*e-b*d]].map(r=>r.map(x=>x/D))}
+function parseNii(u){
+ const dv=new DataView(u.buffer,u.byteOffset,u.byteLength);
+ if(dv.getInt32(0,true)!==348)throw Error('Only little-endian NIfTI-1 is supported. Convert DICOM or NIfTI-2 first.');
+ const g=o=>dv.getInt16(o,true),f=o=>dv.getFloat32(o,true),dims=[g(42),g(44),g(46)],n=dims[0]*dims[1]*dims[2],off=Math.round(f(108));
+ const T={2:[Uint8Array,1],4:[Int16Array,2],8:[Int32Array,4],16:[Float32Array,4],64:[Float64Array,8],512:[Uint16Array,2]}[g(70)];
+ if(!T)throw Error('Unsupported NIfTI data type.');
+ const raw=u.slice(off,off+n*T[1]);if(raw.length<n*T[1])throw Error('Truncated NIfTI file.');
+ const data=new T[0](raw.buffer),hdr=u.slice(0,348);
+ hdr.fill(0,4,32);hdr.fill(0,148,252);hdr.fill(0,328,344);new DataView(hdr.buffer).setFloat32(108,352,true); /* db_name, descrip, aux_file, intent_name cleared; extensions dropped */
+ const clean=new Uint8Array(352+raw.length);clean.set(hdr);clean.set(raw,352);
+ let A;
+ if(g(254)>0)A=[280,296,312].map(o=>[0,4,8,12].map(k=>f(o+k)));
+ else if(g(252)>0){const b=f(256),c=f(260),d=f(264),a=Math.sqrt(Math.max(0,1-b*b-c*c-d*d)),q=f(76)<0?-1:1,sx=f(80),sy=f(84),sz=f(88)*q;
+  A=[[a*a+b*b-c*c-d*d,2*(b*c-a*d),2*(b*d+a*c)],[2*(b*c+a*d),a*a+c*c-b*b-d*d,2*(c*d-a*b)],[2*(b*d-a*c),2*(c*d+a*b),a*a+d*d-b*b-c*c]].map((r,i)=>[r[0]*sx,r[1]*sy,r[2]*sz,f(268+4*i)])}
+ else A=[[f(80),0,0,0],[0,f(84),0,0],[0,0,f(88),0]];
+ const sl=f(112)||1,ic=f(116),sm=[],st=Math.max(1,data.length/40000|0);
+ for(let i=0;i<data.length;i+=st)sm.push(data[i]*sl+ic);sm.sort((a,b)=>a-b);
+ let lo=sm[sm.length*.02|0],hi=sm[sm.length*.995|0];if(!(hi>lo))hi=lo+1;
+ return{dims,data,A,I:inv3(A),t:[A[0][3],A[1][3],A[2][3]],sl,ic,raw:clean,min:sm[0],max:sm[sm.length-1],wl:[lo,hi]}}
+const cen=V=>[0,1,2].map(r=>V.A[r][3]+V.A[r][0]*V.dims[0]/2+V.A[r][1]*V.dims[1]/2+V.A[r][2]*V.dims[2]/2);
+function vs(V,x,y,z){const[nx,ny,nz]=V.dims;if(x<0||y<0||z<0||x>nx-1||y>ny-1||z>nz-1)return NaN;
+ const i=x|0,j=y|0,k=z|0,fx=x-i,fy=y-j,fz=z-k,i1=Math.min(i+1,nx-1),j1=Math.min(j+1,ny-1),k1=Math.min(k+1,nz-1),D=V.data,s=(a,b,c)=>D[a+nx*(b+ny*c)];
+ return(((s(i,j,k)*(1-fx)+s(i1,j,k)*fx)*(1-fy)+(s(i,j1,k)*(1-fx)+s(i1,j1,k)*fx)*fy)*(1-fz)+((s(i,j,k1)*(1-fx)+s(i1,j,k1)*fx)*(1-fy)+(s(i,j1,k1)*(1-fx)+s(i1,j1,k1)*fx)*fy)*fz)*V.sl+V.ic}
+
+/* ---------- POM: keep only contact labels and XYZ ---------- */
+function parsePom(t){t=t.replace(/\r/g,'');
+ const B=n=>{const m=t.match(new RegExp(n+' START_LIST[^\\n]*\\n([\\s\\S]*?)\\n'+n+' END_LIST'));return m?m[1].split('\n').map(s=>s.trim()).filter(Boolean):[]};
+ const L=B('LOCATION_LIST'),R=B('REMARK_LIST');if(!L.length||L.length!==R.length)throw Error('Unexpected contact file structure.');
+ return L.map((l,k)=>{const[x,y,z]=l.split(/\s+/).map(Number),n=R[k],m=n.match(/^(.*?)(\d+)$/);return{n,e:m?m[1]:n,i:m?+m[2]:k+1,p0:[x,y,z],p:[x,y,z],v:{}}})}
+
+/* ---------- state helpers ---------- */
+const eles=()=>[...new Set(S.pts.map(p=>p.e))],vis=()=>S.pts.filter(p=>!S.hide.has(p.e));
+const ctr=()=>S.vol?cen(S.vol):S.pts.length?mul(S.pts.reduce((s,p)=>add(s,p.p),[0,0,0]),1/S.pts.length):[0,0,0];
+function axis(e){const P=S.pts.filter(p=>p.e===e).sort((a,b)=>a.i-b.i);if(P.length<2)return null;
+ const m=mul(P.reduce((s,p)=>add(s,p.p),[0,0,0]),1/P.length),span=sub(P[P.length-1].p,P[0].p);if(!Math.hypot(...span))return null;
+ let d=nrm(span);for(let k=0;k<20;k++){let n=[0,0,0];for(const p of P){const q=sub(p.p,m);n=add(n,mul(q,dot(q,d)))}if(!Math.hypot(...n))break;d=nrm(n)}
+ if(dot(d,span)<0)d=mul(d,-1);
+ return{P,m,d,dev:Math.max(...P.map(p=>{const q=sub(p.p,m);return Math.hypot(...sub(q,mul(d,dot(q,d))))}))}}
+const classify=()=>{S.surf={};for(const e of eles()){const a=axis(e);S.surf[e]=!!a&&a.P.length>=3&&a.dev>3}};
+const applyFlip=()=>S.pts.forEach(p=>p.p=p.p0.map((v,i)=>v*S.flip[i]));
+function setPts(P){S.pts=P;applyFlip();classify();S.sel=-1;S.hide.clear();S.cur=ctr()}
+function setVol(V){S.vol=V;const lo=$('#lo'),hi=$('#hi');for(const r of[lo,hi]){r.min=V.min;r.max=V.max;r.step=(V.max-V.min)/300||1}lo.value=V.wl[0];hi.value=V.wl[1];if(S.sel<0)S.cur=ctr()}
+
+/* ---------- drawing ---------- */
+function pth(x,X,Y,r,s){x.beginPath();if(s=='square')x.rect(X-r,Y-r,2*r,2*r);else if(s=='triangle'){x.moveTo(X,Y-r*1.2);x.lineTo(X+r*1.1,Y+r*.8);x.lineTo(X-r*1.1,Y+r*.8);x.closePath()}else if(s=='diamond'){x.moveTo(X,Y-r*1.3);x.lineTo(X+r*1.3,Y);x.lineTo(X,Y+r*1.3);x.lineTo(X-r*1.3,Y);x.closePath()}else x.arc(X,Y,r,0,7)}
+function mk(x,X,Y,r,p,a=1){const on=S.props.filter(q=>q.on&&p.v[q.k]===1),sh=on.filter(q=>q.mode=='shape'),co=on.filter(q=>q.mode=='color'),s0=sh[0]?sh[0].shape:'circle';
+ if(!S.props.some(q=>p.v[q.k]!==undefined))r*=.6;
+ x.globalAlpha=a;pth(x,X,Y,r,s0);
+ if(co.length){x.save();x.clip();co.forEach((q,i)=>{x.fillStyle=q.col;x.fillRect(X-r*1.4+i*2.8*r/co.length,Y-r*1.4,2.8*r/co.length+1,2.8*r)});x.restore();pth(x,X,Y,r,s0)}
+ else{x.fillStyle=sh[0]?sh[0].col:'#8b95a5';x.fill()}
+ x.lineWidth=1.5;x.strokeStyle='#fff';x.stroke();
+ if(sh[1]){pth(x,X+r,Y-r,r*.55,sh[1].shape);x.fillStyle=sh[1].col;x.fill();x.stroke()}x.globalAlpha=1}
+function plane(cv,c,u,v,fov,cross,lr){
+ const N=cv.width,x=cv.getContext('2d'),s=fov/N,V=S.vol;
+ if(V){const p0=mulv(V.I,sub(c,V.t)),du=mulv(V.I,u),dv=mulv(V.I,v),im=x.createImageData(N,N),[lo,hi]=V.wl;
+  for(let py=0;py<N;py++)for(let px=0;px<N;px++){const a=(px-N/2)*s,b=(N/2-py)*s,t=vs(V,p0[0]+du[0]*a+dv[0]*b,p0[1]+du[1]*a+dv[1]*b,p0[2]+du[2]*a+dv[2]*b),q=isNaN(t)?0:Math.max(0,Math.min(255,(t-lo)/(hi-lo)*255)),o=4*(py*N+px);im.data[o]=im.data[o+1]=im.data[o+2]=q;im.data[o+3]=255}
+  x.putImageData(im,0,0)}else{x.fillStyle='#000';x.fillRect(0,0,N,N)}
+ cv._g={c,u,v,s,N};const n=crs(u,v);
+ if(cross){const d=sub(S.cur,c),X=N/2+dot(d,u)/s,Y=N/2-dot(d,v)/s;x.strokeStyle='rgba(127,178,255,.8)';x.lineWidth=1;x.beginPath();x.moveTo(X,0);x.lineTo(X,N);x.moveTo(0,Y);x.lineTo(N,Y);x.stroke()}
+ const sp=S.pts[S.sel];
+ for(const p of vis()){const d=sub(p.p,c),z=Math.abs(dot(d,n)),a=z<=1.5?1:z<=6?.3:0;if(!a)continue;const X=N/2+dot(d,u)/s,Y=N/2-dot(d,v)/s;mk(x,X,Y,5,p,a);
+  if(p===sp&&a==1){x.strokeStyle='#fff';x.lineWidth=2;x.beginPath();x.arc(X,Y,10,0,7);x.stroke()}}
+ if(lr){x.fillStyle='#fff';x.font='bold 14px system-ui';x.fillText(S.rad?'R':'L',6,N/2);x.fillText(S.rad?'L':'R',N-16,N/2)}}
+function dT(){const V=S.vol,C=ctr(),ru=S.rad?-1:1,fov=V?Math.max(...[0,1,2].map(i=>V.dims[i]*Math.hypot(V.A[0][i],V.A[1][i],V.A[2][i]))):200;
+ [[[ru,0,0],[0,1,0],[0,0,1]],[[ru,0,0],[0,0,1],[0,1,0]],[[0,-1,0],[0,0,1],[1,0,0]]].forEach(([u,v,n],i)=>plane($('#t'+i),add(C,mul(n,dot(sub(S.cur,C),n))),u,v,fov,1,i<2))}
+function dA(){const p=S.pts[S.sel],m=$('#amsg');
+ if(!p){m.textContent='Select a contact first (table, 3D or T1 view).';return}
+ const a=axis(p.e);if(!a||S.surf[p.e]){m.textContent=p.e+' is a surface electrode or has no axis: this view is not available.';return}
+ m.textContent=p.n+' on '+p.e+'. Maximum deviation from the fitted axis: '+a.dev.toFixed(1)+' mm'+(a.dev>1.5?' (bent electrode?)':'');
+ const t=Math.abs(a.d[2])<.9?[0,0,1]:[1,0,0],b=nrm(sub(t,mul(a.d,dot(t,a.d)))),c=crs(a.d,b),len=Math.hypot(...sub(a.P[a.P.length-1].p,a.P[0].p)),fov=Math.max(len+30,60);
+ plane($('#a0'),a.m,a.d,b,fov);plane($('#a1'),a.m,a.d,c,fov);plane($('#a2'),p.p,b,c,60)}
+function d3(){const cv=$('#c3d'),x=cv.getContext('2d'),W=cv.width,H=cv.height;x.fillStyle='#0a0e14';x.fillRect(0,0,W,H);S._pj=[];if(!S.pts.length)return;
+ const C=ctr(),[ax,ay]=S.rot,cy=Math.cos(ay),sy=Math.sin(ay),cx=Math.cos(ax),sx=Math.sin(ax),R=Math.max(...S.pts.map(p=>Math.hypot(...sub(p.p,C))))||1,k=S.zoom*Math.min(W,H)/(2.2*R);
+ const pj=p=>{let[a,b,c]=sub(p,C);[a,c]=[a*cy+c*sy,-a*sy+c*cy];[b,c]=[b*cx-c*sx,b*sx+c*cx];return{X:W/2+a*k,Y:H/2-b*k,z:c}};
+ x.strokeStyle='#4a586c';x.lineWidth=1.5;
+ for(const e of eles()){if(S.hide.has(e)||S.surf[e])continue;const P=S.pts.filter(p=>p.e==e).sort((a,b)=>a.i-b.i);if(P.length<2)continue;const a=pj(P[0].p),b=pj(P[P.length-1].p);x.beginPath();x.moveTo(a.X,a.Y);x.lineTo(b.X,b.Y);x.stroke();
+  if(S.lbl){x.fillStyle='#98a6ba';x.font='12px system-ui';x.fillText(e,b.X+6,b.Y)}}
+ const L=S.pts.map((p,i)=>({i,...pj(p.p)})).filter(q=>!S.hide.has(S.pts[q.i].e)).sort((a,b)=>a.z-b.z);S._pj=L;
+ for(const q of L){mk(x,q.X,q.Y,Math.max(4,5*S.zoom),S.pts[q.i]);if(q.i==S.sel){x.strokeStyle='#fff';x.lineWidth=2;x.beginPath();x.arc(q.X,q.Y,11,0,7);x.stroke()}}}
+function draw(){['3d','t1','ax'].forEach(v=>$('#v'+v).hidden=v!=S.view);document.querySelectorAll('[data-v]').forEach(b=>b.classList.toggle('on',b.dataset.v==S.view));({'3d':d3,t1:dT,ax:dA})[S.view]()}
+
+/* ---------- panels ---------- */
+function selp(i){S.sel=i;if(i>=0)S.cur=[...S.pts[i].p];renderTbl();draw()}
+function renderTbl(){const on=S.props.filter(q=>q.on);$('#tbl').replaceChildren(E('tr',{},...['Contact','X','Y','Z',...on.map(q=>q.k)].map(h=>E('th',{textContent:h}))),...S.pts.map((p,i)=>E('tr',{className:i==S.sel?'sel':'',onclick:()=>selp(i)},E('td',{textContent:p.n}),...p.p.map(v=>E('td',{textContent:v.toFixed(1)})),...on.map(q=>E('td',{textContent:p.v[q.k]===1?'●':p.v[q.k]===0?'–':''})))))}
+function renderEls(){$('#els').replaceChildren(...eles().map(e=>{const cb=E('input',{type:'checkbox',checked:!S.hide.has(e),onchange:()=>{cb.checked?S.hide.delete(e):S.hide.add(e);draw()}}),sf=E('input',{type:'checkbox',checked:!!S.surf[e],onchange:()=>{S.surf[e]=sf.checked;draw()}});
+ return E('div',{className:'row'},E('label',{title:'Show'},cb),E('a',{textContent:e+' ('+S.pts.filter(p=>p.e==e).length+')',onclick:()=>selp(S.pts.findIndex(p=>p.e==e))}),E('label',{title:'Surface electrode (strip or grid)'},sf,' surface'))}))}
+function renderProps(){$('#props').replaceChildren(...S.props.map(q=>{const cb=E('input',{type:'checkbox',checked:q.on,onchange:()=>{q.on=cb.checked;cfg();ui()}}),
+ opt=(L,v)=>L.map(o=>E('option',{value:o,textContent:o,selected:v==o})),m=E('select',{onchange:()=>{q.mode=m.value;cfg();draw()}},...opt(['shape','color'],q.mode)),s=E('select',{onchange:()=>{q.shape=s.value;cfg();draw()}},...opt(SHAPES,q.shape)),c=E('input',{type:'color',value:q.col,oninput:()=>{q.col=c.value;cfg();draw()}});
+ return E('div',{className:'row'},E('label',{},cb,' '+q.k),m,s,c)}))}
+function check(){const w=[],V=S.vol;if(S.pts.length){const cx=V?cen(V)[0]:0,bad=[];
+ for(const e of eles()){const s=e[0].toUpperCase();if(s!='L'&&s!='R')continue;const P=S.pts.filter(p=>p.e==e);if(P.filter(p=>(p.p[0]-cx)*(s=='L'?1:-1)>0).length>P.length/2)bad.push(e)}
+ if(bad.length)w.push('Left/right mismatch between electrode letter and x position: '+bad.join(', ')+'. Try the flip toggles.');
+ if(V){const o=S.pts.filter(p=>mulv(V.I,sub(p.p,V.t)).some((c,i)=>c<0||c>V.dims[i]-1)).length;if(o)w.push(o+' contact(s) fall outside the T1 volume.')}}
+ $('#warn').replaceChildren(...w.map(t=>E('div',{textContent:'⚠ '+t})))}
+function ui(){$('#rad').checked=S.rad;document.querySelectorAll('.fl').forEach((c,i)=>c.checked=S.flip[i]<0);renderProps();renderEls();renderTbl();check();draw()}
+
+/* ---------- import ---------- */
+function kind(u){if(u[0]==31&&u[1]==139)return'nii';if(u.length>348&&u[344]==110&&u[345]==43&&u[346]==49)return'nii';
+ if(u[0]==80&&u[1]==75){try{if(fflate.unzipSync(u,{filter:f=>f.name=='manifest.json'})['manifest.json'])return'ses'}catch{}return'tbl'}
+ return new TextDecoder().decode(u.subarray(0,1e6)).includes('LOCATION_LIST')?'pom':'tbl'}
+function impTbl(buf){if(!S.pts.length)throw Error('Load the contacts (.pom) before the property table.');
+ const wb=XLSX.read(buf,{type:'array'}),R=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:''});if(!R.length)throw Error('The table is empty.');
+ const cols=Object.keys(R[0]),nk=cols.find(c=>/^name$/i.test(c.trim()))||cols[0],skip=/^(name|contact|electrode|x|y|z)$/i;
+ cols.filter(c=>c!==nk&&!skip.test(c.trim())).forEach(c=>{const k=c.trim();if(!S.props.some(q=>q.k.toLowerCase()==k.toLowerCase()))S.props.push({k,mode:'color',shape:'circle',col:PAL[S.props.length%PAL.length],on:true})});
+ const by=new Map(S.pts.map(p=>[p.n.toUpperCase(),p])),un=[],hit=new Set();
+ for(const r of R){const nm=String(r[nk]).trim(),p=by.get(nm.toUpperCase());if(!p){un.push(nm);continue}hit.add(p);
+  for(const c of cols){const q=S.props.find(q=>q.k.toLowerCase()==c.trim().toLowerCase());if(!q||c===nk)continue;const s=String(r[c]).trim().toLowerCase();p.v[q.k]=/^(y|yes|1|true)$/.test(s)?1:/^(n|no|0|false)$/.test(s)?0:undefined}}
+ cfg();note('Property table: '+hit.size+' contacts matched; '+(S.pts.length-hit.size)+' contacts without a row.');
+ if(un.length)note(un.length+' table rows matched no contact: '+un.slice(0,12).join(', ')+(un.length>12?', …':''),1)}
+async function ingest(files){try{$('#msg').replaceChildren();
+ for(const f of files){await prog('Reading file…');const b=new Uint8Array(await f.arrayBuffer()),k=kind(b);
+  if(k=='nii'){await prog('Removing identifying header fields…');setVol(parseNii(b[0]==31&&b[1]==139?await gunzip(b):b));note('T1 loaded. Header scrubbed.')}
+  else if(k=='ses')await loadSes(b);
+  else if(k=='pom'){await prog('Reading contacts…');setPts(parsePom(new TextDecoder().decode(b)));note(S.pts.length+' contacts on '+eles().length+' electrodes.')}
+  else{await prog('Importing table…');impTbl(b)}}}
+ catch(e){note(e.message,1)}finally{done();ui()}}
+
+/* ---------- session, export, cache ---------- */
+const csv=()=>'name,'+S.props.map(q=>q.k).join(',')+'\n'+S.pts.map(p=>p.n+','+S.props.map(q=>p.v[q.k]===undefined?'':p.v[q.k]).join(',')).join('\n');
+async function pack(){if(!S.pts.length&&!S.vol)throw Error('Nothing to save yet.');const en=fflate.strToU8,F={'manifest.json':en(JSON.stringify({v:1,flip:S.flip,rad:S.rad,props:S.props,sel:S.sel,wl:S.vol&&S.vol.wl,hide:[...S.hide],surf:S.surf})),
+ 'contacts.csv':en('name,x,y,z\n'+S.pts.map(p=>[p.n,...p.p0].join(',')).join('\n')),'properties.csv':en(csv())};
+ if(S.vol)F['t1.nii.gz']=[await gzip(S.vol.raw),{level:0}];return fflate.zipSync(F)}
+async function loadSes(u){await prog('Loading session…');const z=fflate.unzipSync(u),de=fflate.strFromU8,M=JSON.parse(de(z['manifest.json'])),L=de(z['contacts.csv']).trim().split('\n').slice(1),Pr=de(z['properties.csv']).trim().split('\n'),ks=Pr[0].split(',').slice(1);
+ S.props=M.props;S.flip=M.flip;S.rad=M.rad;
+ setPts(L.map((l,k)=>{const[n,x,y,w]=l.split(','),m=n.match(/^(.*?)(\d+)$/),v={};Pr[k+1].split(',').slice(1).forEach((s,j)=>{if(s!=='')v[ks[j]]=+s});return{n,e:m?m[1]:n,i:m?+m[2]:k+1,p0:[+x,+y,+w],p:[0,0,0],v}}));
+ S.hide=new Set(M.hide||[]);S.surf=M.surf||S.surf;
+ if(z['t1.nii.gz']){await prog('Loading T1…');const V=parseNii(await gunzip(z['t1.nii.gz']));if(M.wl)V.wl=M.wl;setVol(V)}
+ S.sel=M.sel??-1;if(S.pts[S.sel])S.cur=[...S.pts[S.sel].p];else S.sel=-1;note('Session loaded.')}
+const idb=()=>new Promise((ok,no)=>{const r=indexedDB.open('ieegrev',1);r.onupgradeneeded=()=>r.result.createObjectStore('s');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+const kv=async(m,f)=>{const d=await idb();return new Promise((ok,no)=>{const t=d.transaction('s',m),q=f(t.objectStore('s'));t.oncomplete=()=>{d.close();ok(q.result)};t.onerror=()=>no(t.error)})};
+const lsGet=()=>JSON.parse(localStorage.getItem('ieegrev.ses')||'[]');
+function sesList(){$('#ses').replaceChildren(...lsGet().map(s=>E('div',{className:'row'},E('span',{textContent:'Session '+s.id+' ('+s.at+')'}),
+ E('button',{textContent:'Load',onclick:async()=>{try{await ingest([new Blob([await kv('readonly',o=>o.get(s.id))])])}catch(e){note(e.message,1)}}}),
+ E('button',{textContent:'Delete',onclick:async()=>{if(!confirm('Delete this saved session from the browser?'))return;await kv('readwrite',o=>o.delete(s.id));localStorage.setItem('ieegrev.ses',JSON.stringify(lsGet().filter(q=>q.id!=s.id)));sesList()}}))))}
+function dl(blob,name){const a=E('a',{href:URL.createObjectURL(blob),download:name});a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1e4)}
+const rows=b=>S.pts.map(p=>{const r={Name:p.n,Electrode:p.e,Contact:p.i,X:p.p[0],Y:p.p[1],Z:p.p[2]};S.props.forEach(q=>r[q.k]=b?'':p.v[q.k]===1?'yes':p.v[q.k]===0?'no':'');return r});
+function xl(b){if(!S.pts.length)return note('Load contacts first.',1);const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(rows(b)),'Contacts');XLSX.writeFile(wb,b?'ieeg_template.xlsx':'ieeg_review.xlsx')}
+async function guard(f){try{await f()}catch(e){note(e.message,1)}finally{done()}}
+
+/* ---------- events ---------- */
+$('#fi').onchange=e=>{ingest([...e.target.files]);e.target.value=''};
+const dz=$('#drop');dz.ondragover=e=>e.preventDefault();dz.ondrop=e=>{e.preventDefault();ingest([...e.dataTransfer.files])};
+document.querySelectorAll('.fl').forEach((c,i)=>c.onchange=()=>{S.flip[i]=c.checked?-1:1;applyFlip();if(S.pts[S.sel])S.cur=[...S.pts[S.sel].p];ui()});
+$('#rad').onchange=e=>{S.rad=e.target.checked;cfg();draw()};$('#lbl').onchange=e=>{S.lbl=e.target.checked;draw()};
+$('#lo').oninput=$('#hi').oninput=()=>{if(S.vol){S.vol.wl=[+$('#lo').value,+$('#hi').value];if(S.vol.wl[1]<=S.vol.wl[0])S.vol.wl[1]=S.vol.wl[0]+1;draw()}};
+document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{S.view=b.dataset.v;draw()});
+const step=d=>{const e=S.pts[S.sel]&&S.pts[S.sel].e,P=S.pts.map((q,i)=>[q,i]).filter(([q])=>q.e==e).sort((a,b)=>a[0].i-b[0].i),k=P.findIndex(([,i])=>i==S.sel)+d;if(P[k])selp(P[k][1])};
+$('#prev').onclick=()=>step(-1);$('#next').onclick=()=>step(1);
+for(const id of['t0','t1','t2']){const cv=$('#'+id);
+ cv.onclick=e=>{const r=cv.getBoundingClientRect(),g=cv._g,px=(e.clientX-r.left)*g.N/r.width,py=(e.clientY-r.top)*g.N/r.height;S.cur=add(add(g.c,mul(g.u,(px-g.N/2)*g.s)),mul(g.v,(g.N/2-py)*g.s));draw()};
+ cv.onwheel=e=>{e.preventDefault();S.cur=add(S.cur,mul(crs(cv._g.u,cv._g.v),e.deltaY>0?-1:1));draw()}}
+{const c=$('#c3d');let d=null;
+ c.onpointerdown=e=>{d={x:e.clientX,y:e.clientY,m:0};c.setPointerCapture(e.pointerId)};
+ c.onpointermove=e=>{if(!d)return;const dx=e.clientX-d.x,dy=e.clientY-d.y;d.m+=Math.abs(dx)+Math.abs(dy);S.rot[1]+=dx*.01;S.rot[0]+=dy*.01;d.x=e.clientX;d.y=e.clientY;draw()};
+ c.onpointerup=e=>{if(d&&d.m<4){const r=c.getBoundingClientRect(),X=(e.clientX-r.left)*c.width/r.width,Y=(e.clientY-r.top)*c.height/r.height;let b=-1,bd=14;for(const q of S._pj||[]){const t=Math.hypot(q.X-X,q.Y-Y);if(t<bd){bd=t;b=q.i}}if(b>=0)selp(b)}d=null};
+ c.onwheel=e=>{e.preventDefault();S.zoom*=e.deltaY>0?.9:1.1;draw()}}
+$('#bs').onclick=()=>guard(async()=>{await prog('Packing session…');dl(new Blob([await pack()]),'ieeg_session.ieegrev')});
+$('#bb').onclick=()=>guard(async()=>{await prog('Saving in browser…');const u=await pack(),L=lsGet(),id=L.reduce((m,s)=>Math.max(m,s.id),0)+1;await kv('readwrite',o=>o.put(u,id));L.push({id,at:new Date().toISOString().slice(0,16).replace('T',' ')});localStorage.setItem('ieegrev.ses',JSON.stringify(L));sesList();note('Saved in this browser as Session '+id+'.')});
+$('#bx').onclick=()=>xl(0);$('#bt').onclick=()=>xl(1);
+$('#br').onclick=()=>{if(!confirm('Unload the T1 and contacts from this page? Saved sessions are not affected.'))return;S.vol=null;S.pts=[];S.sel=-1;S.hide.clear();$('#msg').replaceChildren();ui()};
+$('#bc').onclick=()=>guard(async()=>{if(!confirm('Clear cache? This deletes all sessions saved in this browser, including any stored T1, and your display settings.'))return;
+ await new Promise(r=>{const q=indexedDB.deleteDatabase('ieegrev');q.onsuccess=q.onerror=q.onblocked=r});localStorage.clear();sesList();note('Cache cleared.')});
+sesList();ui();done();
