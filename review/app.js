@@ -2,10 +2,12 @@
 const $=s=>document.querySelector(s),E=(t,p={},...c)=>{const e=Object.assign(document.createElement(t),p);e.append(...c);return e};
 const add=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]],sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],mul=(a,s)=>[a[0]*s,a[1]*s,a[2]*s],dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],crs=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],nrm=a=>mul(a,1/Math.hypot(...a)),mulv=(M,a)=>M.map(r=>dot(r,a));
 const SHAPES=['circle','square','triangle','diamond'],PAL=['#34d399','#f472b6','#fb923c','#a78bfa','#2dd4bf','#f87171'];
-const S={vol:null,pts:[],flip:[1,1,1],rad:true,sel:-1,cur:[0,0,0],hide:new Set(),open:new Set(),surf:{},view:'3d',rot:[-1.3,.4],zoom:1,lbl:false,
- props:[{k:'SOZ',mode:'shape',shape:'square',col:'#ef4444',on:true},{k:'IZ',mode:'shape',shape:'triangle',col:'#a855f7',on:true},{k:'Language',mode:'color',shape:'circle',col:'#8fd0ff',on:true},{k:'Motor',mode:'color',shape:'circle',col:'#ffd43b',on:true}]};
+const DEF=()=>[{k:'SOZ',shape:'square',col:'#ef4444',on:true},{k:'IZ',shape:'triangle',col:'#a855f7',on:true},{k:'Language',shape:'circle',col:'#8fd0ff',on:true},{k:'Motor',shape:'circle',col:'#ffd43b',on:true}];
+const S={vol:null,pts:[],flip:[1,1,1],rad:true,sel:-1,cur:[0,0,0],hide:new Set(),open:new Set(),ready:false,surf:{},view:'3d',rot:[-1.3,.4],zoom:1,lbl:false,
+ props:DEF()};
 try{const c=JSON.parse(localStorage.getItem('ieegrev.cfg2'));if(c){S.props=c.props;S.rad=c.rad}}catch{}
-const cfg=()=>{try{localStorage.setItem('ieegrev.cfg2',JSON.stringify({props:S.props,rad:S.rad}))}catch{}};
+const cfg=()=>{try{localStorage.setItem('ieegrev.cfg2',JSON.stringify({props:S.props,rad:S.rad}))}catch{}persist()};
+let pt;const persist=()=>{if(!S.ready)return;clearTimeout(pt);pt=setTimeout(async()=>{try{if(!S.pts.length&&!S.vol)await kv('readwrite',o=>o.delete('current'));else{const u=await pack();await kv('readwrite',o=>o.put(u,'current'))}}catch{}},800)};
 const tick=()=>new Promise(r=>setTimeout(r,0));
 async function prog(m,p){$('#load').hidden=false;$('#pm').textContent=m;const g=$('#pg');p==null?g.removeAttribute('value'):g.value=p;await tick()}
 const done=()=>{$('#load').hidden=true};
@@ -61,7 +63,7 @@ function setVol(V){S.vol=V;const lo=$('#lo'),hi=$('#hi');for(const r of[lo,hi]){
 
 /* ---------- drawing ---------- */
 function pth(x,X,Y,r,s){x.beginPath();if(s=='square')x.rect(X-r,Y-r,2*r,2*r);else if(s=='triangle'){x.moveTo(X,Y-r*1.2);x.lineTo(X+r*1.1,Y+r*.8);x.lineTo(X-r*1.1,Y+r*.8);x.closePath()}else if(s=='diamond'){x.moveTo(X,Y-r*1.3);x.lineTo(X+r*1.3,Y);x.lineTo(X,Y+r*1.3);x.lineTo(X-r*1.3,Y);x.closePath()}else x.arc(X,Y,r,0,7)}
-function mk(x,X,Y,r,p,a=1){const on=S.props.filter(q=>q.on&&p.v[q.k]===1),sh=on.filter(q=>q.mode=='shape'),co=on.filter(q=>q.mode=='color'),s0=sh[0]?sh[0].shape:'circle';
+function mk(x,X,Y,r,p,a=1){const on=S.props.filter(q=>q.on&&p.v[q.k]===1),sh=on.filter(q=>q.shape!='circle'),co=on,s0=sh[0]?sh[0].shape:'circle';
  if(!S.props.some(q=>p.v[q.k]!==undefined))r*=.6;
  x.globalAlpha=a;pth(x,X,Y,r,s0);
  if(co.length){x.save();x.clip();co.forEach((q,i)=>{x.fillStyle=q.col;x.fillRect(X-r*1.4+i*2.8*r/co.length,Y-r*1.4,2.8*r/co.length+1,2.8*r)});x.restore();pth(x,X,Y,r,s0)}
@@ -102,10 +104,10 @@ function selp(i){S.sel=i;if(i>=0){S.cur=[...S.pts[i].p];S.open.add(S.pts[i].e)}r
 function renderTbl(){const on=S.props.filter(q=>q.on),T=$('#tbl'),rows=[E('tr',{},E('th',{textContent:'Contact'}),...on.map(q=>{const n=S.props.indexOf(q),nm=nmBox(q);return E('th',{ondragover:e=>e.preventDefault(),ondrop:()=>mv(S.drag,n)},grip(n),nm)}))];
  for(const e of eles()){const open=S.open.has(e),P=S.pts.map((p,i)=>[p,i]).filter(([p])=>p.e==e).sort((a,b)=>a[0].i-b[0].i),
   tg=E('button',{textContent:open?'▾':'▸',className:'tri',title:open?'Close':'Open',onclick:()=>{open?S.open.delete(e):S.open.add(e);renderTbl()}}),
-  ty=E('select',{title:'Electrode type',onchange:()=>{S.surf[e]=ty.value=='subdural';draw()}},E('option',{value:'depth',textContent:'Depth',selected:!S.surf[e]}),E('option',{value:'subdural',textContent:'Subdural',selected:!!S.surf[e]})),
-  sh=E('input',{type:'checkbox',checked:!S.hide.has(e),title:'Show in views',onchange:()=>{sh.checked?S.hide.delete(e):S.hide.add(e);draw()}});
+  ty=E('select',{title:'Electrode type',onchange:()=>{S.surf[e]=ty.value=='subdural';draw();persist()}},E('option',{value:'depth',textContent:'Depth',selected:!S.surf[e]}),E('option',{value:'subdural',textContent:'Subdural',selected:!!S.surf[e]})),
+  sh=E('input',{type:'checkbox',checked:!S.hide.has(e),title:'Show in views',onchange:()=>{sh.checked?S.hide.delete(e):S.hide.add(e);draw();persist()}});
   rows.push(E('tr',{className:'eh'},E('td',{colSpan:on.length+1},E('div',{className:'row'},tg,E('b',{textContent:e+' ('+P.length+')'}),ty,E('label',{},sh,' show in views')))));
-  if(open)for(const[p,i]of P)rows.push(E('tr',{className:i==S.sel?'sel':'',onclick:()=>selp(i)},E('td',{textContent:p.n}),...on.map(q=>{const c=E('input',{type:'checkbox',checked:p.v[q.k]===1,title:q.k,onclick:ev=>ev.stopPropagation(),onchange:()=>{p.v[q.k]=c.checked?1:0;draw()}});return E('td',{},c)})))}
+  if(open)for(const[p,i]of P)rows.push(E('tr',{className:i==S.sel?'sel':'',onclick:()=>selp(i)},E('td',{textContent:p.n}),...on.map(q=>{const c=E('input',{type:'checkbox',checked:p.v[q.k]===1,title:q.k,onclick:ev=>ev.stopPropagation(),onchange:()=>{p.v[q.k]=c.checked?1:0;draw();persist()}});return E('td',{},c)})))}
  T.replaceChildren(...rows);$('#ea').textContent=S.open.size<eles().length?'Open all':'Close all';const r=T.querySelector('tr.sel');if(r)r.scrollIntoView({block:'nearest'})}
 function mv(a,b){if(a==null||a==b||b<0||b>=S.props.length)return;S.props.splice(b,0,S.props.splice(a,1)[0]);cfg();ui()}
 function ren(q,inp){const k=inp.value.replace(/[,\n]/g,' ').trim();if(!k||k==q.k){inp.value=q.k;return}
@@ -114,14 +116,14 @@ function ren(q,inp){const k=inp.value.replace(/[,\n]/g,' ').trim();if(!k||k==q.k
 function nmBox(q){const nm=E('input',{value:q.k,className:'nm',title:'Click to rename',size:Math.max(3,q.k.length),oninput:()=>{nm.size=Math.max(3,nm.value.length)},onchange:()=>ren(q,nm)});return nm}
 const grip=n=>E('span',{className:'grip',textContent:'⠿',title:'Drag to reorder',draggable:true,ondragstart:()=>{S.drag=n}});
 function renderProps(){$('#props').replaceChildren(...S.props.map((q,n)=>{const cb=E('input',{type:'checkbox',checked:q.on,title:'Show',onchange:()=>{q.on=cb.checked;cfg();ui()}}),
- opt=(L,v)=>L.map(o=>E('option',{value:o,textContent:o,selected:v==o})),m=E('select',{title:'Marker type',onchange:()=>{q.mode=m.value;cfg();ui()}},...opt(['shape','color'],q.mode)),s=E('select',{onchange:()=>{q.shape=s.value;cfg();draw()}},...opt(SHAPES,q.shape)),c=E('input',{type:'color',value:q.col,oninput:()=>{q.col=c.value;cfg();draw()}}),nm=nmBox(q);
- return E('div',{className:'row',ondragover:e=>e.preventDefault(),ondrop:()=>mv(S.drag,n)},grip(n),cb,nm,m,...(q.mode=='shape'?[s]:[]),c)}))}
+ opt=(L,v)=>L.map(o=>E('option',{value:o,textContent:o,selected:v==o})),s=E('select',{title:'Shape',onchange:()=>{q.shape=s.value;cfg();draw()}},...opt(SHAPES,q.shape)),c=E('input',{type:'color',title:'Color',value:q.col,oninput:()=>{q.col=c.value;cfg();draw()}}),nm=nmBox(q);
+ return E('div',{className:'row',ondragover:e=>e.preventDefault(),ondrop:()=>mv(S.drag,n)},grip(n),cb,nm,s,c)}))}
 function check(){const w=[],V=S.vol;if(S.pts.length){const cx=V?cen(V)[0]:0,bad=[];
  for(const e of eles()){const s=e[0].toUpperCase();if(s!='L'&&s!='R')continue;const P=S.pts.filter(p=>p.e==e);if(P.filter(p=>(p.p[0]-cx)*(s=='L'?1:-1)>0).length>P.length/2)bad.push(e)}
  if(bad.length)w.push('Left/right mismatch between electrode letter and x position: '+bad.join(', ')+'. Try the flip toggles.');
  if(V){const o=S.pts.filter(p=>mulv(V.I,sub(p.p,V.t)).some((c,i)=>c<0||c>V.dims[i]-1)).length;if(o)w.push(o+' contact(s) fall outside the T1 volume.')}}
  $('#warn').replaceChildren(...w.map(t=>E('div',{textContent:'⚠ '+t})))}
-function ui(){$('#rad').checked=S.rad;document.querySelectorAll('.fl').forEach((c,i)=>c.checked=S.flip[i]<0);renderProps();renderTbl();check();draw()}
+function ui(){$('#rad').checked=S.rad;document.querySelectorAll('.fl').forEach((c,i)=>c.checked=S.flip[i]<0);renderProps();renderTbl();check();draw();persist()}
 
 /* ---------- import ---------- */
 function kind(u){if(u[0]==31&&u[1]==139)return'nii';if(u.length>348&&u[344]==110&&u[345]==43&&u[346]==49)return'nii';
@@ -130,7 +132,7 @@ function kind(u){if(u[0]==31&&u[1]==139)return'nii';if(u.length>348&&u[344]==110
 function impTbl(buf){if(!S.pts.length)throw Error('Load the contacts (.pom) before the property table.');
  const wb=XLSX.read(buf,{type:'array'}),R=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:''});if(!R.length)throw Error('The table is empty.');
  const cols=Object.keys(R[0]),nk=cols.find(c=>/^name$/i.test(c.trim()))||cols[0],skip=/^(name|contact|electrode|x|y|z)$/i;
- cols.filter(c=>c!==nk&&!skip.test(c.trim())).forEach(c=>{const k=c.trim();if(!S.props.some(q=>q.k.toLowerCase()==k.toLowerCase()))S.props.push({k,mode:'color',shape:'circle',col:PAL[S.props.length%PAL.length],on:true})});
+ cols.filter(c=>c!==nk&&!skip.test(c.trim())).forEach(c=>{const k=c.trim();if(!S.props.some(q=>q.k.toLowerCase()==k.toLowerCase()))S.props.push({k,shape:'circle',col:PAL[S.props.length%PAL.length],on:true})});
  const by=new Map(S.pts.map(p=>[p.n.toUpperCase(),p])),un=[],hit=new Set();
  for(const r of R){const nm=String(r[nk]).trim(),p=by.get(nm.toUpperCase());if(!p){un.push(nm);continue}hit.add(p);
   for(const c of cols){const q=S.props.find(q=>q.k.toLowerCase()==c.trim().toLowerCase());if(!q||c===nk)continue;const s=String(r[c]).trim().toLowerCase();p.v[q.k]=/^(y|yes|1|true)$/.test(s)?1:/^(n|no|0|false)$/.test(s)?0:undefined}}
@@ -148,12 +150,12 @@ async function ingest(files){try{$('#msg').replaceChildren();
 const csv=()=>'name,'+S.props.map(q=>q.k).join(',')+'\n'+S.pts.map(p=>p.n+','+S.props.map(q=>p.v[q.k]===undefined?'':p.v[q.k]).join(',')).join('\n');
 async function pack(){if(!S.pts.length&&!S.vol)throw Error('Nothing to save yet.');const en=fflate.strToU8,F={'manifest.json':en(JSON.stringify({v:1,flip:S.flip,rad:S.rad,props:S.props,sel:S.sel,wl:S.vol&&S.vol.wl,hide:[...S.hide],surf:S.surf})),
  'contacts.csv':en('name,x,y,z\n'+S.pts.map(p=>[p.n,...p.p0].join(',')).join('\n')),'properties.csv':en(csv())};
- if(S.vol)F['t1.nii.gz']=[await gzip(S.vol.raw),{level:0}];return fflate.zipSync(F)}
+ if(S.vol)F['t1.nii.gz']=[S.vol.gz||(S.vol.gz=await gzip(S.vol.raw)),{level:0}];return fflate.zipSync(F)}
 async function loadSes(u){await prog('Loading session…');const z=fflate.unzipSync(u),de=fflate.strFromU8,M=JSON.parse(de(z['manifest.json'])),L=de(z['contacts.csv']).trim().split('\n').slice(1),Pr=de(z['properties.csv']).trim().split('\n'),ks=Pr[0].split(',').slice(1);
  S.props=M.props;S.flip=M.flip;S.rad=M.rad;
  setPts(L.map((l,k)=>{const[n,x,y,w]=l.split(','),m=n.match(/^(.*?)(\d+)$/),v={};Pr[k+1].split(',').slice(1).forEach((s,j)=>{if(s!=='')v[ks[j]]=+s});return{n,e:m?m[1]:n,i:m?+m[2]:k+1,p0:[+x,+y,+w],p:[0,0,0],v}}));
  S.hide=new Set(M.hide||[]);S.surf=M.surf||S.surf;
- if(z['t1.nii.gz']){await prog('Loading T1…');const V=parseNii(await gunzip(z['t1.nii.gz']));if(M.wl)V.wl=M.wl;setVol(V)}
+ if(z['t1.nii.gz']){await prog('Loading T1…');const V=parseNii(await gunzip(z['t1.nii.gz']));V.gz=z['t1.nii.gz'];if(M.wl)V.wl=M.wl;setVol(V)}
  S.sel=M.sel??-1;if(S.pts[S.sel])S.cur=[...S.pts[S.sel].p];else S.sel=-1;note('Session loaded.')}
 const idb=()=>new Promise((ok,no)=>{const r=indexedDB.open('ieegrev',1);r.onupgradeneeded=()=>r.result.createObjectStore('s');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
 const kv=async(m,f)=>{const d=await idb();return new Promise((ok,no)=>{const t=d.transaction('s',m),q=f(t.objectStore('s'));t.oncomplete=()=>{d.close();ok(q.result)};t.onerror=()=>no(t.error)})};
@@ -184,13 +186,16 @@ for(const id of['t0','t1','t2']){const cv=$('#'+id);
  c.onpointerup=e=>{if(d&&d.m<4){const r=c.getBoundingClientRect(),X=(e.clientX-r.left)*c.width/r.width,Y=(e.clientY-r.top)*c.height/r.height;let b=-1,bd=14;for(const q of S._pj||[]){const t=Math.hypot(q.X-X,q.Y-Y);if(t<bd){bd=t;b=q.i}}if(b>=0)selp(b)}d=null};
  c.onwheel=e=>{e.preventDefault();S.zoom*=e.deltaY>0?.9:1.1;draw()}}
 $('#ea').onclick=()=>{S.open.size<eles().length?eles().forEach(e=>S.open.add(e)):S.open.clear();renderTbl()};
-$('#ap').onclick=()=>{const k=$('#np').value.replace(/[,\n]/g,' ').trim();if(!k)return;if(S.props.some(q=>q.k.toLowerCase()==k.toLowerCase()))return note('A property named '+k+' already exists.',1);S.props.push({k,mode:'color',shape:'circle',col:PAL[S.props.length%PAL.length],on:true});$('#np').value='';cfg();ui()};
+$('#ap').onclick=()=>{const k=$('#np').value.replace(/[,\n]/g,' ').trim();if(!k)return;if(S.props.some(q=>q.k.toLowerCase()==k.toLowerCase()))return note('A property named '+k+' already exists.',1);S.props.push({k,shape:'circle',col:PAL[S.props.length%PAL.length],on:true});$('#np').value='';cfg();ui()};
 $('#bs').onclick=()=>guard(async()=>{await prog('Packing session…');dl(new Blob([await pack()]),'ieeg_session.ieegrev')});
 $('#bb').onclick=()=>guard(async()=>{await prog('Saving in browser…');const u=await pack(),L=lsGet(),id=L.reduce((m,s)=>Math.max(m,s.id),0)+1;await kv('readwrite',o=>o.put(u,id));L.push({id,at:new Date().toISOString().slice(0,16).replace('T',' ')});localStorage.setItem('ieegrev.ses',JSON.stringify(L));sesList();note('Saved in this browser as Session '+id+'.')});
 $('#bx').onclick=()=>xl(0);$('#bt').onclick=()=>xl(1);
-$('#br').onclick=()=>{if(!confirm('Unload the T1 and contacts from this page? Saved sessions are not affected.'))return;S.vol=null;S.pts=[];S.sel=-1;S.hide.clear();$('#msg').replaceChildren();ui()};
-$('#bc').onclick=()=>guard(async()=>{if(!confirm('Clear cache? This deletes all sessions saved in this browser, including any stored T1, and your display settings.'))return;
- await new Promise(r=>{const q=indexedDB.deleteDatabase('ieegrev');q.onsuccess=q.onerror=q.onblocked=r});localStorage.clear();sesList();note('Cache cleared.')});
+const unload=()=>{S.vol=null;S.pts=[];S.sel=-1;S.hide.clear();S.open.clear();$('#msg').replaceChildren()};
+$('#br').onclick=()=>{if(!confirm('Unload the T1 and contacts from this page and remove the automatic working copy kept in this browser? Sessions you saved yourself are not affected.'))return;unload();ui()};
+$('#bc').onclick=()=>guard(async()=>{if(!confirm('Clear cache? This deletes everything stored in this browser (the working copy, saved sessions, custom properties and display settings) and unloads the page.'))return;
+ clearTimeout(pt);await new Promise(r=>{const q=indexedDB.deleteDatabase('ieegrev');q.onsuccess=q.onerror=q.onblocked=r});localStorage.clear();
+ S.props=DEF();S.rad=true;S.flip=[1,1,1];document.querySelector('main').style.removeProperty('--aw');unload();sesList();ui();note('Cache cleared.')});
 {const r=$('#rs'),M=document.querySelector('main');let d=0,w=0;try{const w0=localStorage.getItem('ieegrev.aw');if(w0)M.style.setProperty('--aw',w0+'px')}catch{}
  r.onpointerdown=e=>{d=1;r.setPointerCapture(e.pointerId)};r.onpointermove=e=>{if(d){w=Math.round(Math.max(280,Math.min(innerWidth-360,innerWidth-e.clientX-16)));M.style.setProperty('--aw',w+'px')}};r.onpointerup=()=>{d=0;if(w)try{localStorage.setItem('ieegrev.aw',w)}catch{}}}
-sesList();ui();done();
+sesList();ui();
+(async()=>{try{const u=await kv('readonly',o=>o.get('current'));if(u){await ingest([new Blob([u])]);$('#msg').replaceChildren();note('Restored your last working session from this browser.')}}catch{}S.ready=true;done()})();

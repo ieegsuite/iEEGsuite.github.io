@@ -59,16 +59,18 @@ Browser tools for intracranial EEG (sEEG and subdural), hosted as a static site 
 **Properties and legend** (drop-down above the table)
 - Click a name to rename it (in the legend or in the table header). Drag the ⠿ handle to reorder.
 - Untick a property to hide its column and its marker.
-- Shape properties (SOZ, IZ by default) change the marker shape; colour properties (Language light blue, Motor yellow by default) change the marker colour. Contacts with two colours are split. Contacts with no data are drawn smaller.
-- *Add property* creates a new column (a colour property). Pick its colour with the colour box.
+- Every property has a shape and a colour, and both can be changed. Defaults: SOZ red square, IZ purple triangle, Language light-blue circle, Motor yellow circle.
+- A contact is drawn with the shape of its first property whose shape is not a circle (a second such property shows as a small badge), and filled with the colours of all its properties; two or more colours are split. Contacts with no data are drawn smaller.
+- *Add property* creates a new column. Choose its shape and colour with the two boxes.
 
 ## Saving and exporting
 
 - **Save session file:** one `.ieegrev` file (a zip) with the T1, contacts, properties and display settings. Drop it on the page to restore everything.
 - **Save in browser:** keeps a session in this browser (IndexedDB), listed under *Saved sessions*.
 - **Export xlsx:** one row per contact with all properties. It can be imported again.
-- **Unload data:** clears the T1 and contacts from the page (saved sessions are kept).
-- **Clear cache:** deletes all sessions saved in the browser and your display settings, after a confirmation.
+- **Automatic working copy:** your current T1, contacts and ticks are kept in this browser, so refreshing the page restores them. Your property names, shapes, colours and order are kept as well.
+- **Unload data:** removes the T1 and contacts from the page and deletes the automatic working copy. Properties and sessions you saved yourself are kept.
+- **Clear cache:** deletes everything stored in this browser (working copy, saved sessions, custom properties, display settings, panel width), resets the properties to their defaults and unloads the page, after a confirmation.
 
 ## Privacy
 
@@ -76,8 +78,8 @@ Browser tools for intracranial EEG (sEEG and subdural), hosted as a static site 
 - File names are never read, shown or stored. Downloads use fixed generic names.
 - T1 header fields that can hold identifiers are cleared on load (data type string, database name, description, auxiliary file, intent name) and header extensions are dropped.
 - The POM is reduced to contact labels and coordinates.
-- Browser storage holds only scrubbed data: sessions, display settings and panel width.
-- **Version 1 does not remove the face from the T1 image.** Session files and browser-saved sessions therefore still contain a recognisable face. Do not share them as de-identified. Defacing is planned for version 2.
+- Browser storage holds only scrubbed data: the automatic working copy, saved sessions, display settings and panel width.
+- **Version 1 does not remove the face from the T1 image.** Session files, browser-saved sessions and the automatic working copy therefore still contain a recognisable face. Do not share them as de-identified. Defacing is planned for version 2.
 - The page cannot control your operating system's recent-files list, the file picker's last folder, or browser crash recovery.
 
 ## Known limitations
