@@ -32,7 +32,8 @@ Review intracranial EEG results per contact on the patient's T1. **For intracran
 - Values: `yes`/`no` (also `y`/`n`, `1`/`0`, `true`/`false`). Blank means unknown.
 - Columns called Name, Contact, Electrode, X, Y, Z are not treated as properties. Any other column becomes a property.
 - Contacts without a row, and rows without a contact, are reported after import.
-- *Template xlsx* downloads a table with all your contact names to fill in.
+- *Export unlabeled coordinates xlsx* downloads a table with every contact's name and X, Y, Z and empty property columns, ready to fill in.
+- **The table can also supply the coordinates.** If you load a table with a Name column (or Electrode and Contact columns) and X, Y, Z columns before any contacts are loaded, the contacts are created from it, so one xlsx can hold both coordinates and properties. If contacts are already loaded, only the properties are matched by name.
 
 ## Using the page
 
@@ -58,9 +59,9 @@ Review intracranial EEG results per contact on the patient's T1. **For intracran
 
 ## Saving and exporting
 
-- **Save session file:** one `.ieegrev` file (a zip) with the T1, contacts, properties and display settings. Drop it on the page to restore everything.
-- **Save in browser:** keeps a session in this browser (IndexedDB), listed under *Saved sessions*.
-- **Export xlsx:** one row per contact with all properties. It can be imported again.
+- **Export .ieegrev file:** one `.ieegrev` file (a zip) with the T1, contacts, properties and display settings. Drop it on the page to restore everything.
+- **Save in browser:** keeps a session in this browser (IndexedDB), listed under *Saved browser sessions*.
+- **Export iEEGrev.xlsx:** one row per contact with all properties. It can be imported again.
 - **Automatic working copy:** your current T1, contacts and ticks are kept in this browser, so refreshing the page restores them. Your property names, shapes, colours and order are kept as well.
 - **Unload data:** removes the T1 and contacts from the page and deletes the automatic working copy. Properties and sessions you saved yourself are kept.
 - **Clear cache:** deletes everything stored in this browser (working copy, saved sessions, custom properties, display settings, panel width), resets the properties to their defaults and unloads the page, after a confirmation.

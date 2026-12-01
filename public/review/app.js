@@ -131,13 +131,22 @@ function ui(){$('#rad').checked=S.rad;document.querySelectorAll('.fl').forEach((
 function kind(u){if(u[0]==31&&u[1]==139)return'nii';if(u.length>348&&u[344]==110&&u[345]==43&&u[346]==49)return'nii';
  if(u[0]==80&&u[1]==75){try{if(fflate.unzipSync(u,{filter:f=>f.name=='manifest.json'})['manifest.json'])return'ses'}catch{}return'tbl'}
  return new TextDecoder().decode(u.subarray(0,1e6)).includes('LOCATION_LIST')?'pom':'tbl'}
-function impTbl(buf){if(!S.pts.length)throw Error('Load the contacts (.pom) before the property table.');
+function impTbl(buf){
  const wb=XLSX.read(buf,{type:'array'}),R=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:''});if(!R.length)throw Error('The table is empty.');
- const cols=Object.keys(R[0]),nk=cols.find(c=>/^name$/i.test(c.trim()))||cols[0],skip=/^(name|contact|electrode|x|y|z)$/i;
- cols.filter(c=>c!==nk&&!skip.test(c.trim())).forEach(c=>{const k=c.trim();if(!S.props.some(q=>q.k.toLowerCase()==k.toLowerCase()))S.props.push({k,shape:'circle',col:PAL[S.props.length%PAL.length],on:true})});
+ const cols=Object.keys(R[0]),fc=n=>cols.find(c=>c.trim().toLowerCase()==n),cx=fc('x'),cy=fc('y'),cz=fc('z'),ce=fc('electrode'),cc=fc('contact'),skip=/^(name|contact|electrode|x|y|z)$/i;
+ const nk=cols.find(c=>/^name$/i.test(c.trim())),key=r=>String(nk?r[nk]:ce&&cc?r[ce]+''+r[cc]:r[cols[0]]).trim();
+ if(!S.pts.length){
+  if(!(cx&&cy&&cz))throw Error('Load the contacts (.pom) first, or use a table with X, Y and Z columns.');
+  if(!nk&&!(ce&&cc))throw Error('A table that supplies coordinates needs a Name column (for example LFAM1), or Electrode and Contact columns.');
+  const P=[];R.forEach((r,k)=>{const n=key(r),p0=[r[cx],r[cy],r[cz]].map(v=>v===''?NaN:Number(v));if(!n||p0.some(isNaN))return;const m=n.match(/^(.*?)(\d+)$/);P.push({n,e:m?m[1]:n,i:m?+m[2]:k+1,p0,p:[...p0],v:{}})});
+  if(!P.length)throw Error('No rows with a name and numeric X, Y and Z.');
+  setPts(P);note(P.length+' contacts on '+eles().length+' electrodes read from the table coordinates.')}
+ else if(cx&&cy&&cz)note('The table has X, Y, Z columns, but contacts are already loaded, so only the properties were matched by name. Use Unload data first to take coordinates from the table.');
+ const nm0=nk||cols[0];
+ cols.filter(c=>c!==nm0&&!skip.test(c.trim())).forEach(c=>{const k=c.trim();if(!S.props.some(q=>q.k.toLowerCase()==k.toLowerCase()))S.props.push({k,shape:'circle',col:PAL[S.props.length%PAL.length],on:true})});
  const by=new Map(S.pts.map(p=>[p.n.toUpperCase(),p])),un=[],hit=new Set();
- for(const r of R){const nm=String(r[nk]).trim(),p=by.get(nm.toUpperCase());if(!p){un.push(nm);continue}hit.add(p);
-  for(const c of cols){const q=S.props.find(q=>q.k.toLowerCase()==c.trim().toLowerCase());if(!q||c===nk)continue;const s=String(r[c]).trim().toLowerCase();p.v[q.k]=/^(y|yes|1|true)$/.test(s)?1:/^(n|no|0|false)$/.test(s)?0:undefined}}
+ for(const r of R){const nm=key(r);if(!nm)continue;const p=by.get(nm.toUpperCase());if(!p){un.push(nm);continue}hit.add(p);
+  for(const c of cols){const q=S.props.find(q=>q.k.toLowerCase()==c.trim().toLowerCase());if(!q||c===nm0)continue;const s=String(r[c]).trim().toLowerCase();p.v[q.k]=/^(y|yes|1|true)$/.test(s)?1:/^(n|no|0|false)$/.test(s)?0:undefined}}
  cfg();note('Property table: '+hit.size+' contacts matched; '+(S.pts.length-hit.size)+' contacts without a row.');
  if(un.length)note(un.length+' table rows matched no contact: '+un.slice(0,12).join(', ')+(un.length>12?', …':''),1)}
 async function ingest(files){try{$('#msg').replaceChildren();
@@ -167,7 +176,7 @@ function sesList(){$('#ses').replaceChildren(...lsGet().map(s=>E('div',{classNam
  E('button',{textContent:'Delete',onclick:async()=>{if(!confirm('Delete this saved session from the browser?'))return;await kv('readwrite',o=>o.delete(s.id));localStorage.setItem('ieegrev.ses',JSON.stringify(lsGet().filter(q=>q.id!=s.id)));sesList()}}))))}
 function dl(blob,name){const a=E('a',{href:URL.createObjectURL(blob),download:name});a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1e4)}
 const rows=b=>S.pts.map(p=>{const r={Name:p.n,Electrode:p.e,Contact:p.i,X:p.p[0],Y:p.p[1],Z:p.p[2]};S.props.forEach(q=>r[q.k]=b?'':p.v[q.k]===1?'yes':p.v[q.k]===0?'no':'');return r});
-function xl(b){if(!S.pts.length)return note('Load contacts first.',1);const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(rows(b)),'Contacts');XLSX.writeFile(wb,b?'ieeg_template.xlsx':'ieeg_review.xlsx')}
+function xl(b){if(!S.pts.length)return note('Load contacts first.',1);const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(rows(b)),'Contacts');XLSX.writeFile(wb,b?'iEEGrev_unlabeled_coordinates.xlsx':'iEEGrev.xlsx')}
 async function guard(f){try{await f()}catch(e){note(e.message,1)}finally{done()}}
 
 /* ---------- events ---------- */
@@ -195,7 +204,7 @@ $('#rl').onclick=()=>rot3(S.rot[0]+Math.PI/6,S.rot[1]);$('#rr').onclick=()=>rot3
 $('#kl').onclick=()=>rot3(S.rot[0],S.rot[1],(S.rot[2]||0)-Math.PI/6);$('#kr').onclick=()=>rot3(S.rot[0],S.rot[1],(S.rot[2]||0)+Math.PI/6);
 $('#tu').onclick=()=>rot3(S.rot[0],S.rot[1]+.26);$('#td').onclick=()=>rot3(S.rot[0],S.rot[1]-.26);
 {const PV={left:[0,0],right:[Math.PI,0],front:[-Math.PI/2,0],back:[Math.PI/2,0],top:[Math.PI/2,Math.PI/2],bottom:[-Math.PI/2,-Math.PI/2]};$('#pv').onchange=e=>{const v=PV[e.target.value];if(v)rot3(v[0],v[1],0);e.target.value=''}}
-$('#bs').onclick=()=>guard(async()=>{await prog('Packing session…');dl(new Blob([await pack()]),'ieeg_session.ieegrev')});
+$('#bs').onclick=()=>guard(async()=>{await prog('Packing session…');dl(new Blob([await pack()]),'session.ieegrev')});
 $('#bb').onclick=()=>guard(async()=>{await prog('Saving in browser…');const u=await pack(),L=lsGet(),id=L.reduce((m,s)=>Math.max(m,s.id),0)+1;await kv('readwrite',o=>o.put(u,id));L.push({id,at:new Date().toISOString().slice(0,16).replace('T',' ')});localStorage.setItem('ieegrev.ses',JSON.stringify(L));sesList();note('Saved in this browser as Session '+id+'.')});
 $('#bx').onclick=()=>xl(0);$('#bt').onclick=()=>xl(1);
 const unload=()=>{S.vol=null;S.pts=[];S.sel=-1;S.hide.clear();S.open.clear();$('#msg').replaceChildren()};

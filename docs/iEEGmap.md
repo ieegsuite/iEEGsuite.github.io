@@ -83,7 +83,7 @@ tabs:
 
 ### Maintain the anatomical library
 
-Settings → Anatomical Library lets you browse, search, add, edit, delete, and
+the Anatomy Library page lets you browse, search, add, edit, delete, and
 import/export (CSV or JSON) the target/entry records used by the **Library** and **By
 Target** tabs. Two click-to-build tools are also available as tabs on that page:
 
@@ -167,7 +167,7 @@ Each figure has its own files in `public/`, with coordinates in that figure's na
 | Superior–inferior | `superior-inferior-regions.json` | `superior-inferior-regions-v2.json` |
 
 The v2 data files were produced by scaling the legacy coordinates (x × 3147/1770, y × 1903/1281)
-and need hand-tuning. Settings → Anatomical Library has a "Library for" picker that switches the
+and need hand-tuning. the Anatomy Library page has a "Library for" picker that switches the
 list, import/export and both click-to-build tools between the two libraries. A library edited in
 the browser is kept in IndexedDB and wins over the shipped CSV; use **Reset to shipped** to reload
 the CSV after you change it.
@@ -183,7 +183,7 @@ These drive the app without needing a rebuild for content changes (only a redepl
 - `superior-inferior-regions.json` — named anchor coordinates (e.g. `LAI`, `RPF`) used
   to auto-place superior-inferior electrodes from an exact name match.
 - `anatomy-library.csv` — the seed anatomical target/entry library used by the "By
-  Target" add workflow and the Settings → Anatomical Library page. Fully editable
+  Target" add workflow and the the Anatomy Library page page. Fully editable
   in-app (Import/Export CSV or JSON), or edit this file directly before deploying to
   change the shipped default for all users.
 

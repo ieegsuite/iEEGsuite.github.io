@@ -26,6 +26,7 @@ export default function AnatomyLibraryPage() {
   const [libFigure, setLibFigure] = useState<FigureId>(activeFigure);
   const cfg = FIGURES[libFigure];
   const anatomy = useStore((s) => s.libraries[libFigure].anatomy);
+  const siRegions = useStore((s) => s.libraries[libFigure].siRegions);
   const addAnatomyRecord = useStore((s) => s.addAnatomyRecord);
   const updateAnatomyRecord = useStore((s) => s.updateAnatomyRecord);
   const removeAnatomyRecord = useStore((s) => s.removeAnatomyRecord);
@@ -50,6 +51,14 @@ export default function AnatomyLibraryPage() {
       (a.electrodeName || "").toLowerCase().includes(q)
     );
   });
+
+  const siAll = Object.entries(siRegions ?? {});
+  const siFiltered = siAll.filter(([name, a]) => {
+    const q = query.trim().toLowerCase();
+    if (!q) return true;
+    return name.toLowerCase().includes(q) || (a.targetName || "").toLowerCase().includes(q) || (a.preferredEntry || "").toLowerCase().includes(q);
+  });
+  const totalCount = anatomy.length + siAll.length;
 
   const startEdit = (record: AnatomyRecord) => {
     setEditingId(record.id);
@@ -153,7 +162,8 @@ export default function AnatomyLibraryPage() {
         <div>
           <h1 style={{ fontSize: 22, margin: 0 }}>Anatomical Library</h1>
           <p style={{ color: "var(--muted)", fontSize: 13.5, margin: "4px 0 0" }}>
-            {anatomy.length} record{anatomy.length === 1 ? "" : "s"} in the {cfg.label.toLowerCase()} library.
+            {totalCount} record{totalCount === 1 ? "" : "s"} in the {cfg.label.toLowerCase()} library
+            ({anatomy.length} lateral–medial, {siAll.length} superior–inferior).
             Coordinates are in that figure's pixels ({cfg.width} × {cfg.height}) and are placeholder / best-effort --
             verify against the template before clinical use.
           </p>
@@ -363,7 +373,26 @@ export default function AnatomyLibraryPage() {
             </button>
           </div>
         ))}
-        {filtered.length === 0 && (
+        {siFiltered.length > 0 && (
+          <div style={{ marginTop: 14, fontSize: 12.5, color: "var(--muted)" }}>
+            Superior–inferior electrodes ({siFiltered.length}). Edit these on the Click-to-build (S–I) tab.
+          </div>
+        )}
+        {siFiltered.map(([name, a]) => (
+          <div key={`si-${name}`} className="card" style={{ padding: "10px 14px", display: "flex", alignItems: "center", gap: 12 }}>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ fontWeight: 600, fontSize: 13.5, display: "flex", alignItems: "center", gap: 8 }}>
+                {a.targetName || name}
+                <span className="mono badge" style={{ fontSize: 10.5 }}>{name}</span>
+                <span className="badge" style={{ fontSize: 10.5 }}>S–I</span>
+              </div>
+              <div style={{ fontSize: 11.5, color: "var(--muted)" }}>
+                Superior–inferior · entry: {a.preferredEntry || "--"} · start ({a.lateralStart[0]}, {a.lateralStart[1]}) · end ({a.lateralEnd[0]}, {a.lateralEnd[1]})
+              </div>
+            </div>
+          </div>
+        ))}
+        {filtered.length === 0 && siFiltered.length === 0 && (
           <div style={{ color: "var(--muted)", fontSize: 13, padding: 20, textAlign: "center" }}>No records found.</div>
         )}
       </div>

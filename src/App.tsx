@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { NavLink, Route, Routes, useLocation } from "react-router-dom";
 import { useStore } from "./store/useStore";
+import { clearSession } from "./db/db";
 import Home from "./pages/Home";
 import Planner from "./pages/Planner";
 import Settings from "./pages/Settings";
@@ -10,6 +11,13 @@ import Mark from "./components/Mark";
 export default function App() {
   const loadConfigs = useStore((s) => s.loadConfigs);
   const hydrateFromDB = useStore((s) => s.hydrateFromDB);
+  const newPlan = useStore((s) => s.newPlan);
+
+  const handleDiscardSession = async () => {
+    if (!window.confirm("This clears the saved plan from this browser. Continue?")) return;
+    await clearSession();
+    await newPlan();
+  };
   const location = useLocation();
 
   useEffect(() => {
@@ -40,10 +48,13 @@ export default function App() {
             <Mark size={22} />
             <span style={{ fontWeight: 700, fontSize: 15, letterSpacing: "-0.01em" }}>iEEGmap</span>
           </NavLink>
-          <nav style={{ display: "flex", gap: 4 }}>
+          <nav style={{ display: "flex", gap: 4, alignItems: "center" }}>
             <NavTab to="/planner">Planner</NavTab>
             <NavTab to="/settings">Settings</NavTab>
             <NavTab to="/settings/anatomy">Anatomy Library</NavTab>
+            <button className="btn btn-sm btn-danger" onClick={handleDiscardSession} style={{ marginLeft: 8, alignSelf: "center" }}>
+              Discard Saved Plan
+            </button>
           </nav>
         </header>
       )}
