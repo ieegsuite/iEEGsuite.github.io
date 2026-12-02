@@ -22,6 +22,7 @@ button.on{background:var(--a);color:#07162b;border-color:var(--a)}
 #tbl th,#tbl td{padding:2px 6px;border-bottom:1px solid var(--b);text-align:left}
 #tbl tr{cursor:pointer}#tbl tr.sel{background:#22364f}
 canvas{background:#000;border-radius:8px;max-width:100%;touch-action:none}
+#slp label{width:6rem}#slp .sr{flex:1;max-width:420px}#slp output{width:5rem;text-align:right;font-variant-numeric:tabular-nums}
 .g{display:flex;flex-wrap:wrap;gap:.6rem;margin-top:.6rem}
 .g canvas{width:calc(33% - .4rem);min-width:230px}
 #load{position:fixed;inset:0;background:rgba(6,9,14,.88);display:grid;place-items:center;z-index:9}

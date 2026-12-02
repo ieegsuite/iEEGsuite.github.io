@@ -3,7 +3,7 @@ const $=s=>document.querySelector(s),E=(t,p={},...c)=>{const e=Object.assign(doc
 const add=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]],sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],mul=(a,s)=>[a[0]*s,a[1]*s,a[2]*s],dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],crs=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],nrm=a=>mul(a,1/Math.hypot(...a)),mulv=(M,a)=>M.map(r=>dot(r,a));
 const SHAPES=['circle','square','triangle','diamond'],PAL=['#34d399','#f472b6','#fb923c','#a78bfa','#2dd4bf','#f87171'];
 const DEF=()=>[{k:'SOZ',shape:'square',col:'#ef4444',on:true},{k:'IZ',shape:'triangle',col:'#a855f7',on:true},{k:'Language',shape:'circle',col:'#8fd0ff',on:true},{k:'Motor',shape:'circle',col:'#ffd43b',on:true}];
-const S={vol:null,pts:[],flip:[1,1,1],rad:true,sel:-1,cur:[0,0,0],hide:new Set(),open:new Set(),ready:false,surf:{},view:'3d',rot:[0,.12],zoom:1,lbl:false,
+const S={vol:null,pts:[],flip:[1,1,1],rad:true,sel:-1,cur:[0,0,0],hide:new Set(),open:new Set(),ready:false,surf:{},view:'3d',rot:[0,.12],zoom:1,lbl:false,sl:false,slOn:[true,true,true],
  props:DEF()};
 try{const c=JSON.parse(localStorage.getItem('ieegrev.cfg2'));if(c){S.props=c.props;S.rad=c.rad}}catch{}
 const cfg=()=>{try{localStorage.setItem('ieegrev.cfg2',JSON.stringify({props:S.props,rad:S.rad}))}catch{}persist()};
@@ -89,17 +89,50 @@ function dA(){const p=S.pts[S.sel],m=$('#amsg');
  m.textContent=p.n+' on '+p.e+'. Maximum deviation from the fitted axis: '+a.dev.toFixed(1)+' mm'+(a.dev>1.5?' (bent electrode?)':'');
  const t=Math.abs(a.d[2])<.9?[0,0,1]:[1,0,0],b=nrm(sub(t,mul(a.d,dot(t,a.d)))),c=crs(a.d,b),len=Math.hypot(...sub(a.P[a.P.length-1].p,a.P[0].p)),fov=Math.max(len+30,60);
  plane($('#a0'),a.m,a.d,b,fov);plane($('#a1'),a.m,a.d,c,fov);plane($('#a2'),p.p,b,c,60)}
-function d3(){const cv=$('#c3d'),x=cv.getContext('2d'),W=cv.width,H=cv.height;x.fillStyle='#0a0e14';x.fillRect(0,0,W,H);S._pj=[];
+/* T1 slices in the 3D view. Axis index = world axis the slice is perpendicular to: 0 sagittal, 1 coronal, 2 axial */
+const OTH=[[1,2],[0,2],[0,1]];
+function box(V){if(V._b)return V._b;const P=[0,1,2,3,4,5,6,7].map(c=>add(mulv(V.A,V.dims.map((n,i)=>c>>i&1?n-1:0)),V.t));
+ return V._b=[0,1,2].map(i=>[Math.min(...P.map(p=>p[i])),Math.max(...P.map(p=>p[i]))])}
+function slc(V,ax){const C=V._s||(V._s=[]),key=[S.cur[ax],...V.wl].join();if(C[ax]&&C[ax].key==key)return C[ax];
+ const[a,b]=OTH[ax],B=box(V),st=Math.max(.5,Math.min(1,...[0,1,2].map(i=>Math.hypot(V.A[0][i],V.A[1][i],V.A[2][i])))),w=Math.max(1,Math.ceil((B[a][1]-B[a][0])/st)),h=Math.max(1,Math.ceil((B[b][1]-B[b][0])/st)),
+  cv=C[ax]?C[ax].cv:E('canvas');cv.width=w;cv.height=h;const x=cv.getContext('2d'),im=x.createImageData(w,h),[lo,hi]=V.wl,p=[0,0,0],e=i=>V.I.map(r=>r[i]*st),da=e(a),db=e(b);
+ p[ax]=S.cur[ax];p[a]=B[a][0]+st/2;p[b]=B[b][0]+st/2;const o=mulv(V.I,sub(p,V.t));
+ for(let j=0,k=0;j<h;j++)for(let i=0;i<w;i++,k+=4){const t=vs(V,o[0]+da[0]*i+db[0]*j,o[1]+da[1]*i+db[1]*j,o[2]+da[2]*i+db[2]*j);if(isNaN(t))continue;im.data[k]=im.data[k+1]=im.data[k+2]=(t-lo)/(hi-lo)*255;im.data[k+3]=255}
+ /* air: dark pixels connected to the slice border become transparent, so it does not cover the other slices; dark areas inside the head stay */
+ const q=[],seen=new Uint8Array(w*h),air=k=>{if(seen[k]||im.data[4*k+3]&&im.data[4*k]>=30)return;seen[k]=1;im.data[4*k+3]=0;q.push(k)};
+ for(let i=0;i<w;i++){air(i);air((h-1)*w+i)}for(let j=0;j<h;j++){air(j*w);air(j*w+w-1)}
+ while(q.length){const k=q.pop(),i=k%w;if(i)air(k-1);if(i<w-1)air(k+1);if(k>=w)air(k-w);if(k<w*(h-1))air(k+w)}
+ x.putImageData(im,0,0);return C[ax]={key,cv,st,im}}
+/* each slice is cut where the other visible slices cross it; pieces are drawn back to front. n = direction toward the viewer */
+function dSl(x,V,n,r,u,k,pj){const B=box(V),Q=[];
+ for(const ax of[0,1,2]){if(!S.slOn[ax])continue;const T=slc(V,ax),[a,b]=OTH[ax],
+  cut=(i,N)=>{const c=(S.cur[i]-B[i][0])/T.st;return!S.slOn[i]?[[0,N,0]]:c<=0?[[0,N,1]]:c>=N?[[0,N,-1]]:[[0,c,-1],[c,N,1]]};
+  for(const[a0,a1,sa]of cut(a,T.cv.width))for(const[b0,b1,sb]of cut(b,T.cv.height))Q.push({ax,a,b,T,a0,a1,b0,b1,z:sa*n[a]+sb*n[b]})}
+ Q.sort((p,q)=>p.z-q.z);
+ for(const{ax,a,b,T,a0,a1,b0,b1}of Q){const p=[0,0,0],s=T.st*k;p[ax]=S.cur[ax];p[a]=B[a][0];p[b]=B[b][0];const o=pj(p),
+   X=Math.max(0,a0-.5),Y=Math.max(0,b0-.5),w=Math.min(T.cv.width,a1+.5)-X,h=Math.min(T.cv.height,b1+.5)-Y; /* half-pixel overlap hides the seams */
+  x.setTransform(r[a]*s,-u[a]*s,r[b]*s,-u[b]*s,o.X,o.Y);x.drawImage(T.cv,X,Y,w,h,X,Y,w,h)}
+ x.setTransform(1,0,0,1,0,0)}
+/* does a visible slice lie between p and the viewer? Within 1.5 mm counts as on the slice */
+const behind=(V,p,n)=>[0,1,2].some(a=>{const g=S.cur[a]-p[a],t=g/n[a];if(!S.slOn[a]||Math.abs(g)<=1.5||!(t>0&&t<1e4))return false;
+ const T=slc(V,a),B=box(V),q=add(p,mul(n,t)),[i,j]=OTH[a].map(o=>Math.floor((q[o]-B[o][0])/T.st));return i>=0&&j>=0&&i<T.im.width&&j<T.im.height&&T.im.data[4*(j*T.im.width+i)+3]>0});
+function slUi(){const V=S.vol,on=!!V&&S.sl;$('#sl').disabled=!V;$('#sl').checked=on;$('#slp').hidden=!on;if(!on)return;const B=box(V);
+ document.querySelectorAll('.sr').forEach(e=>{const i=+e.dataset.x;e.min=Math.ceil(B[i][0]);e.max=Math.floor(B[i][1]);e.value=S.cur[i]});
+ document.querySelectorAll('.sv').forEach(e=>e.textContent=S.cur[+e.dataset.x].toFixed(1)+' mm')}
+function d3(){const cv=$('#c3d'),x=cv.getContext('2d'),W=cv.width,H=cv.height,V=S.sl&&S.vol;x.fillStyle='#0a0e14';x.fillRect(0,0,W,H);S._pj=[];
  const[h,t]=S.rot,ch=Math.cos(h),sh=Math.sin(h),ct=Math.cos(t),st=Math.sin(t),d=[ct*ch,ct*sh,-st],u0=[st*ch,st*sh,ct],r0=crs(d,u0),ro=S.rot[2]||0,co=Math.cos(ro),si=Math.sin(ro),r=add(mul(r0,co),mul(u0,si)),u=add(mul(r0,-si),mul(u0,co));
- for(const[l,v]of[['R',[1,0,0]],['L',[-1,0,0]],['A',[0,1,0]],['P',[0,-1,0]],['S',[0,0,1]],['I',[0,0,-1]]]){const X=58+dot(v,r)*36,Y=H-58-dot(v,u)*36;x.globalAlpha=dot(v,d)<0?1:.4;x.strokeStyle='#4a586c';x.lineWidth=1.5;x.beginPath();x.moveTo(58,H-58);x.lineTo(X,Y);x.stroke();x.fillStyle='#cbd5e1';x.font='bold 13px system-ui';x.fillText(l,X-4,Y+4)}x.globalAlpha=1;
- if(!S.pts.length)return;
- const C=ctr(),R=Math.max(...S.pts.map(p=>Math.hypot(...sub(p.p,C))))||1,k=S.zoom*Math.min(W,H)/(2.2*R),pj=p=>{const q=sub(p,C);return{X:W/2+dot(q,r)*k,Y:H/2-dot(q,u)*k,z:-dot(q,d)}};
- x.strokeStyle='#4a586c';x.lineWidth=1.5;
- for(const e of eles()){if(S.hide.has(e)||S.surf[e])continue;const P=S.pts.filter(p=>p.e==e).sort((a,b)=>a.i-b.i);if(P.length<2)continue;const a=pj(P[0].p),b=pj(P[P.length-1].p);x.beginPath();x.moveTo(a.X,a.Y);x.lineTo(b.X,b.Y);x.stroke();
+ const ori=()=>{for(const[l,v]of[['R',[1,0,0]],['L',[-1,0,0]],['A',[0,1,0]],['P',[0,-1,0]],['S',[0,0,1]],['I',[0,0,-1]]]){const X=58+dot(v,r)*36,Y=H-58-dot(v,u)*36;x.globalAlpha=dot(v,d)<0?1:.4;x.strokeStyle='#4a586c';x.lineWidth=1.5;x.beginPath();x.moveTo(58,H-58);x.lineTo(X,Y);x.stroke();x.fillStyle='#cbd5e1';x.font='bold 13px system-ui';x.fillText(l,X-4,Y+4)}x.globalAlpha=1};
+ if(!V)ori();if(!S.pts.length&&!V)return;
+ const C=ctr(),n=mul(d,-1),R=Math.max(...S.pts.map(p=>Math.hypot(...sub(p.p,C))),...(V?box(V).map(b=>(b[1]-b[0])/2):[]))||1,k=S.zoom*Math.min(W,H)/(2.2*R),pj=p=>{const q=sub(p,C);return{X:W/2+dot(q,r)*k,Y:H/2-dot(q,u)*k,z:-dot(q,d)}};
+ if(V)dSl(x,V,n,r,u,k,pj);
+ x.strokeStyle=V?'#8fa3bf':'#4a586c';x.lineWidth=1.5;
+ for(const e of eles()){if(S.hide.has(e)||S.surf[e])continue;const P=S.pts.filter(p=>p.e==e).sort((a,b)=>a.i-b.i);if(P.length<2)continue;const p0=P[0].p,D=sub(P[P.length-1].p,p0),a=pj(p0),b=pj(P[P.length-1].p),N=V?40:1;
+  for(let i=0;i<N;i++){const f=i/N,g=(i+1)/N;x.globalAlpha=V&&behind(V,add(p0,mul(D,(f+g)/2)),n)?.3:1;x.beginPath();x.moveTo(a.X+(b.X-a.X)*f,a.Y+(b.Y-a.Y)*f);x.lineTo(a.X+(b.X-a.X)*g,a.Y+(b.Y-a.Y)*g);x.stroke()}x.globalAlpha=1;
   if(S.lbl){x.fillStyle='#98a6ba';x.font='12px system-ui';x.fillText(e,b.X+6,b.Y)}}
  const L=S.pts.map((p,i)=>({i,...pj(p.p)})).filter(q=>!S.hide.has(S.pts[q.i].e)).sort((a,b)=>a.z-b.z);S._pj=L;
- for(const q of L){mk(x,q.X,q.Y,Math.max(4,5*S.zoom),S.pts[q.i]);if(q.i==S.sel){x.strokeStyle='#fff';x.lineWidth=2;x.beginPath();x.arc(q.X,q.Y,11,0,7);x.stroke()}}}
-function draw(){['3d','t1','ax'].forEach(v=>$('#v'+v).hidden=v!=S.view);document.querySelectorAll('[data-v]').forEach(b=>b.classList.toggle('on',b.dataset.v==S.view));({'3d':d3,t1:dT,ax:dA})[S.view]()}
+ for(const q of L){mk(x,q.X,q.Y,Math.max(4,5*S.zoom),S.pts[q.i],V&&behind(V,S.pts[q.i].p,n)?.3:1);if(q.i==S.sel){x.strokeStyle='#fff';x.lineWidth=2;x.beginPath();x.arc(q.X,q.Y,11,0,7);x.stroke()}}
+ if(V)ori()}
+function draw(){slUi();['3d','t1','ax'].forEach(v=>$('#v'+v).hidden=v!=S.view);document.querySelectorAll('[data-v]').forEach(b=>b.classList.toggle('on',b.dataset.v==S.view));({'3d':d3,t1:dT,ax:dA})[S.view]()}
 
 /* ---------- panels ---------- */
 function selp(i){S.sel=i;if(i>=0){S.cur=[...S.pts[i].p];S.open.add(S.pts[i].e)}renderTbl();draw()}
@@ -184,6 +217,9 @@ $('#fi').onchange=e=>{ingest([...e.target.files]);e.target.value=''};
 const dz=$('#drop');dz.ondragover=e=>e.preventDefault();dz.ondrop=e=>{e.preventDefault();ingest([...e.dataTransfer.files])};
 document.querySelectorAll('.fl').forEach((c,i)=>c.onchange=()=>{S.flip[i]=c.checked?-1:1;applyFlip();if(S.pts[S.sel])S.cur=[...S.pts[S.sel].p];ui()});
 $('#rad').onchange=e=>{S.rad=e.target.checked;cfg();draw()};$('#lbl').onchange=e=>{S.lbl=e.target.checked;draw()};
+$('#sl').onchange=e=>{S.sl=e.target.checked;draw()};
+document.querySelectorAll('.so').forEach(c=>{c.checked=true;c.onchange=()=>{S.slOn[+c.dataset.x]=c.checked;draw()}});
+document.querySelectorAll('.sr').forEach(r=>r.oninput=()=>{S.cur[+r.dataset.x]=+r.value;draw()});
 $('#lo').oninput=$('#hi').oninput=()=>{if(S.vol){S.vol.wl=[+$('#lo').value,+$('#hi').value];if(S.vol.wl[1]<=S.vol.wl[0])S.vol.wl[1]=S.vol.wl[0]+1;draw()}};
 document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{S.view=b.dataset.v;draw()});
 const step=d=>{const e=S.pts[S.sel]&&S.pts[S.sel].e,P=S.pts.map((q,i)=>[q,i]).filter(([q])=>q.e==e).sort((a,b)=>a[0].i-b[0].i),k=P.findIndex(([,i])=>i==S.sel)+d;if(P[k])selp(P[k][1])};
