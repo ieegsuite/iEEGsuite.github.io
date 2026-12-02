@@ -3,7 +3,7 @@ const $=s=>document.querySelector(s),E=(t,p={},...c)=>{const e=Object.assign(doc
 const add=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]],sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],mul=(a,s)=>[a[0]*s,a[1]*s,a[2]*s],dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],crs=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],nrm=a=>mul(a,1/Math.hypot(...a)),mulv=(M,a)=>M.map(r=>dot(r,a));
 const SHAPES=['circle','square','triangle','diamond'],PAL=['#34d399','#f472b6','#fb923c','#a78bfa','#2dd4bf','#f87171'];
 const DEF=()=>[{k:'SOZ',shape:'square',col:'#ef4444',on:true},{k:'IZ',shape:'triangle',col:'#a855f7',on:true},{k:'Language',shape:'circle',col:'#8fd0ff',on:true},{k:'Motor',shape:'circle',col:'#ffd43b',on:true}];
-const S={vol:null,pts:[],flip:[1,1,1],rad:true,sel:-1,cur:[0,0,0],hide:new Set(),open:new Set(),ready:false,surf:{},view:'3d',rot:[0,.12],zoom:1,lbl:false,sl:false,slOn:[true,true,true],
+const S={vol:null,pts:[],flip:[1,1,1],rad:true,sel:-1,cur:[0,0,0],hide:new Set(),open:new Set(),ready:false,surf:{},view:'3d',rot:[0,.12],zoom:1,lbl:false,sl:false,slOn:[true,true,true],tkr:false,
  props:DEF()};
 try{const c=JSON.parse(localStorage.getItem('ieegrev.cfg2'));if(c){S.props=c.props;S.rad=c.rad}}catch{}
 const cfg=()=>{try{localStorage.setItem('ieegrev.cfg2',JSON.stringify({props:S.props,rad:S.rad}))}catch{}persist()};
@@ -20,7 +20,7 @@ function inv3(A){const [[a,b,c],[d,e,f],[g,h,i]]=A.map(r=>r.slice(0,3)),D=a*(e*i
  return [[e*i-f*h,c*h-b*i,b*f-c*e],[f*g-d*i,a*i-c*g,c*d-a*f],[d*h-e*g,b*g-a*h,a*e-b*d]].map(r=>r.map(x=>x/D))}
 function parseNii(u){
  const dv=new DataView(u.buffer,u.byteOffset,u.byteLength);
- if(dv.getInt32(0,true)!==348)throw Error('Only little-endian NIfTI-1 is supported. Convert DICOM or NIfTI-2 first.');
+ if(dv.getInt32(0,true)!==348)throw Error('Only little-endian NIfTI-1 and FreeSurfer MGZ are supported. Convert DICOM or NIfTI-2 first.');
  const g=o=>dv.getInt16(o,true),f=o=>dv.getFloat32(o,true),dims=[g(42),g(44),g(46)],n=dims[0]*dims[1]*dims[2],off=Math.round(f(108));
  const T={2:[Uint8Array,1],4:[Int16Array,2],8:[Int32Array,4],16:[Float32Array,4],64:[Float64Array,8],512:[Uint16Array,2]}[g(70)];
  if(!T)throw Error('Unsupported NIfTI data type.');
@@ -37,6 +37,17 @@ function parseNii(u){
  for(let i=0;i<data.length;i+=st)sm.push(data[i]*sl+ic);sm.sort((a,b)=>a-b);
  let lo=sm[sm.length*.02|0],hi=sm[sm.length*.995|0];if(!(hi>lo))hi=lo+1;
  return{dims,data,A,I:inv3(A),t:[A[0][3],A[1][3],A[2][3]],sl,ic,raw:clean,min:sm[0],max:sm[sm.length-1],wl:[lo,hi]}}
+/* FreeSurfer MGH (unzipped MGZ, big-endian) to a clean NIfTI-1. Only the first frame and the scanner-RAS matrix are kept; the footer (command lines, paths) is dropped */
+const isMgh=u=>u.length>284&&u[0]==0&&u[1]==0&&u[2]==0&&u[3]==1;
+function mgh2nii(u){const dv=new DataView(u.buffer,u.byteOffset,u.byteLength),i4=o=>dv.getInt32(o),f=o=>dv.getFloat32(o),dims=[i4(4),i4(8),i4(12)],n=dims[0]*dims[1]*dims[2];
+ const T={0:[2,1],1:[8,4],3:[16,4],4:[4,2],10:[512,2]}[i4(20)];if(!T)throw Error('Unsupported MGZ data type.');
+ const[dt,b]=T;if(dims.some(d=>d<1||d>32767)||u.length<284+n*b)throw Error('Truncated or invalid MGZ file.');
+ const ok=dv.getInt16(28)>0,sp=ok?[f(30),f(34),f(38)]:[1,1,1],D=ok?[0,1,2].map(r=>[0,1,2].map(c=>f(42+4*(3*c+r)))):[[-1,0,0],[0,0,1],[0,-1,0]],P=ok?[f(78),f(82),f(86)]:[0,0,0],
+  M=D.map((r,i)=>{const q=r.map((v,c)=>v*sp[c]);return[...q,P[i]-dot(q,dims)/2]});
+ const o=new Uint8Array(352+n*b),w=new DataView(o.buffer);w.setInt32(0,348,true);[3,...dims,1,1,1,1].forEach((v,i)=>w.setInt16(40+2*i,v,true));w.setInt16(70,dt,true);w.setInt16(72,8*b,true);
+ [1,...sp].forEach((v,i)=>w.setFloat32(76+4*i,v,true));w.setFloat32(108,352,true);w.setFloat32(112,1,true);o[123]=2;w.setInt16(254,1,true);M.forEach((r,i)=>r.forEach((v,k)=>w.setFloat32(280+16*i+4*k,v,true)));o.set([110,43,49],344);
+ if(b==1)o.set(u.subarray(284,284+n),352);else for(let i=0,e=n*b;i<e;i+=b)for(let k=0;k<b;k++)o[352+i+k]=u[284+i+b-1-k];
+ return o}
 const cen=V=>[0,1,2].map(r=>V.A[r][3]+V.A[r][0]*V.dims[0]/2+V.A[r][1]*V.dims[1]/2+V.A[r][2]*V.dims[2]/2);
 function vs(V,x,y,z){const[nx,ny,nz]=V.dims;if(x<0||y<0||z<0||x>nx-1||y>ny-1||z>nz-1)return NaN;
  const i=x|0,j=y|0,k=z|0,fx=x-i,fy=y-j,fz=z-k,i1=Math.min(i+1,nx-1),j1=Math.min(j+1,ny-1),k1=Math.min(k+1,nz-1),D=V.data,s=(a,b,c)=>D[a+nx*(b+ny*c)];
@@ -57,9 +68,13 @@ function axis(e){const P=S.pts.filter(p=>p.e===e).sort((a,b)=>a.i-b.i);if(P.leng
  if(dot(d,span)<0)d=mul(d,-1);
  return{P,m,d,dev:Math.max(...P.map(p=>{const q=sub(p.p,m);return Math.hypot(...sub(q,mul(d,dot(q,d))))}))}}
 const classify=()=>{S.surf={};for(const e of eles()){const a=axis(e);S.surf[e]=!!a&&a.P.length>=3&&a.dev>3}};
-const applyFlip=()=>S.pts.forEach(p=>p.p=p.p0.map((v,i)=>v*S.flip[i]));
+/* FreeSurfer surface (tkrRAS) to scanner RAS: invert the fixed tkr vox2ras of the conformed volume, then apply the volume's own matrix */
+const vsz=V=>[0,1,2].map(i=>Math.hypot(V.A[0][i],V.A[1][i],V.A[2][i]));
+function tkr2ras(V,p){const[a,b,c]=vsz(V),[nx,ny,nz]=V.dims;return add(mulv(V.A,[nx/2-p[0]/a,ny/2-p[2]/b,nz/2+p[1]/c]),V.t)}
+const conformed=V=>{const s=vsz(V);return V.dims.every(n=>n==V.dims[0])&&s.every(v=>Math.abs(v-s[0])<1e-3)&&[[0,0,-1],[2,1,-1],[1,2,1]].every(([r,c,g])=>V.A[r][c]*g/s[c]>.7)};
+const applyFlip=()=>S.pts.forEach(p=>{p.p=p.p0.map((v,i)=>v*S.flip[i]);if(S.tkr&&S.vol)p.p=tkr2ras(S.vol,p.p)});
 function setPts(P){S.pts=P;applyFlip();classify();S.sel=-1;S.hide.clear();S.open.clear();S.cur=ctr()}
-function setVol(V){S.vol=V;const lo=$('#lo'),hi=$('#hi');for(const r of[lo,hi]){r.min=V.min;r.max=V.max;r.step=(V.max-V.min)/300||1}lo.value=V.wl[0];hi.value=V.wl[1];if(S.sel<0)S.cur=ctr()}
+function setVol(V){S.vol=V;const lo=$('#lo'),hi=$('#hi');for(const r of[lo,hi]){r.min=V.min;r.max=V.max;r.step=(V.max-V.min)/300||1}lo.value=V.wl[0];hi.value=V.wl[1];applyFlip();S.cur=S.pts[S.sel]?[...S.pts[S.sel].p]:ctr()}
 
 /* ---------- drawing ---------- */
 function pth(x,X,Y,r,s){x.beginPath();if(s=='square')x.rect(X-r,Y-r,2*r,2*r);else if(s=='triangle'){x.moveTo(X,Y-r*1.2);x.lineTo(X+r*1.1,Y+r*.8);x.lineTo(X-r*1.1,Y+r*.8);x.closePath()}else if(s=='diamond'){x.moveTo(X,Y-r*1.3);x.lineTo(X+r*1.3,Y);x.lineTo(X,Y+r*1.3);x.lineTo(X-r*1.3,Y);x.closePath()}else x.arc(X,Y,r,0,7)}
@@ -156,12 +171,14 @@ function renderProps(){$('#props').replaceChildren(...S.props.map((q,n)=>{const 
 function check(){const w=[],V=S.vol;if(S.pts.length){const cx=V?cen(V)[0]:0,bad=[];
  for(const e of eles()){const s=e[0].toUpperCase();if(s!='L'&&s!='R')continue;const P=S.pts.filter(p=>p.e==e);if(P.filter(p=>(p.p[0]-cx)*(s=='L'?1:-1)>0).length>P.length/2)bad.push(e)}
  if(bad.length)w.push('Left/right mismatch between electrode letter and x position: '+bad.join(', ')+'. Try the flip toggles.');
+ if(S.tkr&&!V)w.push('Contacts are set to FreeSurfer surface coordinates (tkrRAS), but no T1 is loaded, so they are not converted yet.');
+ if(S.tkr&&V&&!conformed(V))w.push('The tkrRAS conversion needs the FreeSurfer-conformed volume (T1.mgz, orig.mgz or brainmask.mgz). The loaded T1 does not look like one, so contacts may be misplaced.');
  if(V){const o=S.pts.filter(p=>mulv(V.I,sub(p.p,V.t)).some((c,i)=>c<0||c>V.dims[i]-1)).length;if(o)w.push(o+' contact(s) fall outside the T1 volume.')}}
  $('#warn').replaceChildren(...w.map(t=>E('div',{textContent:'⚠ '+t})))}
-function ui(){$('#rad').checked=S.rad;document.querySelectorAll('.fl').forEach((c,i)=>c.checked=S.flip[i]<0);renderProps();renderTbl();check();draw();persist()}
+function ui(){$('#rad').checked=S.rad;$('#tkr').checked=S.tkr;document.querySelectorAll('.fl').forEach((c,i)=>c.checked=S.flip[i]<0);renderProps();renderTbl();check();draw();persist()}
 
 /* ---------- import ---------- */
-function kind(u){if(u[0]==31&&u[1]==139)return'nii';if(u.length>348&&u[344]==110&&u[345]==43&&u[346]==49)return'nii';
+function kind(u){if(u[0]==31&&u[1]==139||isMgh(u))return'nii';if(u.length>348&&u[344]==110&&u[345]==43&&u[346]==49)return'nii';
  if(u[0]==80&&u[1]==75){try{if(fflate.unzipSync(u,{filter:f=>f.name=='manifest.json'})['manifest.json'])return'ses'}catch{}return'tbl'}
  return new TextDecoder().decode(u.subarray(0,1e6)).includes('LOCATION_LIST')?'pom':'tbl'}
 function impTbl(buf){
@@ -184,7 +201,7 @@ function impTbl(buf){
  if(un.length)note(un.length+' table rows matched no contact: '+un.slice(0,12).join(', ')+(un.length>12?', …':''),1)}
 async function ingest(files){try{$('#msg').replaceChildren();
  for(const f of files){await prog('Reading file…');const b=new Uint8Array(await f.arrayBuffer()),k=kind(b);
-  if(k=='nii'){await prog('Removing identifying header fields…');setVol(parseNii(b[0]==31&&b[1]==139?await gunzip(b):b));note('T1 loaded. Header scrubbed.')}
+  if(k=='nii'){await prog('Removing identifying header fields…');const r=b[0]==31&&b[1]==139?await gunzip(b):b;setVol(parseNii(isMgh(r)?mgh2nii(r):r));note('T1 loaded. Header scrubbed.')}
   else if(k=='ses')await loadSes(b);
   else if(k=='pom'){await prog('Reading contacts…');setPts(parsePom(new TextDecoder().decode(b)));note(S.pts.length+' contacts on '+eles().length+' electrodes.')}
   else{await prog('Importing table…');impTbl(b)}}}
@@ -192,11 +209,11 @@ async function ingest(files){try{$('#msg').replaceChildren();
 
 /* ---------- session, export, cache ---------- */
 const csv=()=>'name,'+S.props.map(q=>q.k).join(',')+'\n'+S.pts.map(p=>p.n+','+S.props.map(q=>p.v[q.k]===undefined?'':p.v[q.k]).join(',')).join('\n');
-async function pack(){if(!S.pts.length&&!S.vol)throw Error('Nothing to save yet.');const en=fflate.strToU8,F={'manifest.json':en(JSON.stringify({v:1,flip:S.flip,rad:S.rad,props:S.props,sel:S.sel,wl:S.vol&&S.vol.wl,hide:[...S.hide],surf:S.surf})),
+async function pack(){if(!S.pts.length&&!S.vol)throw Error('Nothing to save yet.');const en=fflate.strToU8,F={'manifest.json':en(JSON.stringify({v:1,flip:S.flip,tkr:S.tkr,rad:S.rad,props:S.props,sel:S.sel,wl:S.vol&&S.vol.wl,hide:[...S.hide],surf:S.surf})),
  'contacts.csv':en('name,x,y,z\n'+S.pts.map(p=>[p.n,...p.p0].join(',')).join('\n')),'properties.csv':en(csv())};
  if(S.vol)F['t1.nii.gz']=[S.vol.gz||(S.vol.gz=await gzip(S.vol.raw)),{level:0}];return fflate.zipSync(F)}
 async function loadSes(u){await prog('Loading session…');const z=fflate.unzipSync(u),de=fflate.strFromU8,M=JSON.parse(de(z['manifest.json'])),L=de(z['contacts.csv']).trim().split('\n').slice(1),Pr=de(z['properties.csv']).trim().split('\n'),ks=Pr[0].split(',').slice(1);
- S.props=M.props;S.flip=M.flip;S.rad=M.rad;
+ S.props=M.props;S.flip=M.flip;S.tkr=!!M.tkr;S.rad=M.rad;
  setPts(L.map((l,k)=>{const[n,x,y,w]=l.split(','),m=n.match(/^(.*?)(\d+)$/),v={};Pr[k+1].split(',').slice(1).forEach((s,j)=>{if(s!=='')v[ks[j]]=+s});return{n,e:m?m[1]:n,i:m?+m[2]:k+1,p0:[+x,+y,+w],p:[0,0,0],v}}));
  S.hide=new Set(M.hide||[]);S.surf=M.surf||S.surf;
  if(z['t1.nii.gz']){await prog('Loading T1…');const V=parseNii(await gunzip(z['t1.nii.gz']));V.gz=z['t1.nii.gz'];if(M.wl)V.wl=M.wl;setVol(V)}
@@ -216,6 +233,7 @@ async function guard(f){try{await f()}catch(e){note(e.message,1)}finally{done()}
 $('#fi').onchange=e=>{ingest([...e.target.files]);e.target.value=''};
 const dz=$('#drop');dz.ondragover=e=>e.preventDefault();dz.ondrop=e=>{e.preventDefault();ingest([...e.dataTransfer.files])};
 document.querySelectorAll('.fl').forEach((c,i)=>c.onchange=()=>{S.flip[i]=c.checked?-1:1;applyFlip();if(S.pts[S.sel])S.cur=[...S.pts[S.sel].p];ui()});
+$('#tkr').onchange=e=>{S.tkr=e.target.checked;applyFlip();if(S.pts[S.sel])S.cur=[...S.pts[S.sel].p];ui()};
 $('#rad').onchange=e=>{S.rad=e.target.checked;cfg();draw()};$('#lbl').onchange=e=>{S.lbl=e.target.checked;draw()};
 $('#sl').onchange=e=>{S.sl=e.target.checked;draw()};
 document.querySelectorAll('.so').forEach(c=>{c.checked=true;c.onchange=()=>{S.slOn[+c.dataset.x]=c.checked;draw()}});
@@ -243,7 +261,7 @@ $('#tu').onclick=()=>rot3(S.rot[0],S.rot[1]+.26);$('#td').onclick=()=>rot3(S.rot
 $('#bs').onclick=()=>guard(async()=>{await prog('Packing session…');dl(new Blob([await pack()]),'session.ieegrev')});
 $('#bb').onclick=()=>guard(async()=>{await prog('Saving in browser…');const u=await pack(),L=lsGet(),id=L.reduce((m,s)=>Math.max(m,s.id),0)+1;await kv('readwrite',o=>o.put(u,id));L.push({id,at:new Date().toISOString().slice(0,16).replace('T',' ')});localStorage.setItem('ieegrev.ses',JSON.stringify(L));sesList();note('Saved in this browser as Session '+id+'.')});
 $('#bx').onclick=()=>xl(0);$('#bt').onclick=()=>xl(1);
-const unload=()=>{S.vol=null;S.pts=[];S.sel=-1;S.hide.clear();S.open.clear();$('#msg').replaceChildren()};
+const unload=()=>{S.vol=null;S.tkr=false;S.pts=[];S.sel=-1;S.hide.clear();S.open.clear();$('#msg').replaceChildren()};
 $('#br').onclick=()=>{if(!confirm('Unload the T1 and contacts from this page and remove the automatic working copy kept in this browser? Sessions you saved yourself are not affected.'))return;unload();ui()};
 $('#bc').onclick=()=>guard(async()=>{if(!confirm('Clear cache? This deletes everything stored in this browser (the working copy, saved sessions, custom properties and display settings) and unloads the page.'))return;
  clearTimeout(pt);await new Promise(r=>{const q=indexedDB.deleteDatabase('ieegrev');q.onsuccess=q.onerror=q.onblocked=r});localStorage.clear();

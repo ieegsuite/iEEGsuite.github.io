@@ -6,7 +6,7 @@ Review intracranial EEG results per contact on the patient's T1. **For intracran
 
 1. Open iEEGreview from the iEEGsuite welcome page (New Review) (Chrome, Edge or Firefox).
 2. Drop your files on the import box at the top, or click it to choose files. You can drop several at once, in any order, except that the contacts must be loaded before the property table. File type is detected from the content, not the name.
-   - the **T1** (`.nii` or `.nii.gz`)
+   - the **T1** (`.nii`, `.nii.gz` or FreeSurfer `.mgz`)
    - the **contacts** (`.pom`)
    - a **property table** (`.xlsx` or `.csv`), optional
    - or a saved **session** (`.ieegrev`)
@@ -14,11 +14,11 @@ Review intracranial EEG results per contact on the patient's T1. **For intracran
 
 ## Input files
 
-**T1 (NIfTI).** NIfTI-1, little-endian, `.nii` or `.nii.gz`. DICOM is not read: convert it first (for example with dcm2niix). Identifying header fields are removed on load (see Privacy).
+**T1 (NIfTI or MGZ).** NIfTI-1, little-endian, `.nii` or `.nii.gz`; or FreeSurfer `.mgz` / `.mgh` (first frame only), for example `T1.mgz` or the skull-stripped `brainmask.mgz`. DICOM is not read: convert it first (for example with dcm2niix). Identifying header fields are removed on load (see Privacy).
 
 **Contacts (Curry POM).** Only the contact labels and XYZ coordinates are read; everything else in the file is discarded.
 - A label such as `LFAM3` is split into electrode `LFAM` and contact number `3`.
-- Coordinates are assumed to be in the T1's own coordinate space (millimetres, as in the NIfTI header). If contacts look misplaced, use the **Flip coordinates** boxes under *Display*. The page warns when an electrode's L/R letter disagrees with its side, and when contacts fall outside the T1.
+- Coordinates are assumed to be in the T1's own coordinate space (millimetres, as in the NIfTI header). For MGZ this is scanner RAS, **not** FreeSurfer surface (tkrRAS) coordinates: if your contacts are in tkrRAS, tick **Contacts are in FreeSurfer surface coordinates (tkrRAS)** under *Display*. This needs the FreeSurfer-conformed volume from the same subject (`T1.mgz`, `orig.mgz` or `brainmask.mgz`, or a NIfTI converted from one without reslicing); the page warns if the loaded T1 does not look conformed. The setting is saved in sessions and is switched off by *Unload data*. With it on, the xlsx exports contain the converted scanner RAS coordinates, so leave it off when importing such a table again. If contacts look misplaced, use the **Flip coordinates** boxes under *Display*. The page warns when an electrode's L/R letter disagrees with its side, and when contacts fall outside the T1.
 - For depth electrodes, contact 1 is assumed to be the deepest.
 
 **Property table.** The first sheet is used. One row per contact.
@@ -71,7 +71,7 @@ Review intracranial EEG results per contact on the patient's T1. **For intracran
 
 - Everything runs in the browser. After the page loads it makes no network requests; a Content-Security-Policy tag enforces this, and the two libraries are included in `vendor/` (no CDN).
 - File names are never read, shown or stored. Downloads use fixed generic names.
-- T1 header fields that can hold identifiers are cleared on load (data type string, database name, description, auxiliary file, intent name) and header extensions are dropped.
+- T1 header fields that can hold identifiers are cleared on load (data type string, database name, description, auxiliary file, intent name) and header extensions are dropped. MGZ files are converted to a clean NIfTI in memory: only the image and its geometry are kept, and the footer (which can hold command lines and file paths) is dropped. Sessions store this NIfTI.
 - The POM is reduced to contact labels and coordinates.
 - Browser storage holds only scrubbed data: the automatic working copy, saved sessions, display settings and panel width.
 - **Version 1 does not remove the face from the T1 image.** Session files, browser-saved sessions and the automatic working copy therefore still contain a recognisable face. Do not share them as de-identified. Defacing is planned for version 2.
@@ -80,7 +80,7 @@ Review intracranial EEG results per contact on the patient's T1. **For intracran
 ## Known limitations
 
 - Face still visible in the T1 (see above).
-- NIfTI-1 little-endian only; no DICOM.
+- NIfTI-1 little-endian and FreeSurfer MGZ/MGH only; no DICOM.
 - The assumption that POM coordinates are already in T1 space is not verified by the page beyond the warnings above.
 - Drag-and-drop reordering and resizing may not work on touch screens.
 - The 3D view is a simple projection and does not show a brain surface.
