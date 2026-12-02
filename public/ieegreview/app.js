@@ -3,7 +3,7 @@ const $=s=>document.querySelector(s),E=(t,p={},...c)=>{const e=Object.assign(doc
 const add=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]],sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],mul=(a,s)=>[a[0]*s,a[1]*s,a[2]*s],dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],crs=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],nrm=a=>mul(a,1/Math.hypot(...a)),mulv=(M,a)=>M.map(r=>dot(r,a));
 const SHAPES=['circle','square','triangle','diamond'],PAL=['#34d399','#f472b6','#fb923c','#a78bfa','#2dd4bf','#f87171'];
 const DEF=()=>[{k:'SOZ',shape:'square',col:'#ef4444',on:true},{k:'IZ',shape:'triangle',col:'#a855f7',on:true},{k:'Language',shape:'circle',col:'#8fd0ff',on:true},{k:'Motor',shape:'circle',col:'#ffd43b',on:true}];
-const S={vol:null,pts:[],flip:[1,1,1],rad:true,sel:-1,cur:[0,0,0],hide:new Set(),open:new Set(),ready:false,surf:{},view:'3d',rot:[0,.12],zoom:1,lbl:false,sl:false,slOn:[true,true,true],tkr:false,
+const S={vol:null,pts:[],flip:[1,1,1],rad:true,sel:-1,cur:[0,0,0],hide:new Set(),open:new Set(),ready:false,surf:{},view:'3d',rot:[0,.12],zoom:1,lbl:false,sl:false,slOn:[true,true,true],tkr:false,src:null,
  props:DEF()};
 try{const c=JSON.parse(localStorage.getItem('ieegrev.cfg2'));if(c){S.props=c.props;S.rad=c.rad}}catch{}
 const cfg=()=>{try{localStorage.setItem('ieegrev.cfg2',JSON.stringify({props:S.props,rad:S.rad}))}catch{}persist()};
@@ -171,6 +171,7 @@ function renderProps(){$('#props').replaceChildren(...S.props.map((q,n)=>{const 
 function check(){const w=[],V=S.vol;if(S.pts.length){const cx=V?cen(V)[0]:0,bad=[];
  for(const e of eles()){const s=e[0].toUpperCase();if(s!='L'&&s!='R')continue;const P=S.pts.filter(p=>p.e==e);if(P.filter(p=>(p.p[0]-cx)*(s=='L'?1:-1)>0).length>P.length/2)bad.push(e)}
  if(bad.length)w.push('Left/right mismatch between electrode letter and x position: '+bad.join(', ')+'. Try the flip toggles.');
+ if(S.src=='pom')w.push('These contacts come from a .pom, which Curry normally writes in its own head frame (PAN), not in T1 space, so they can sit too high and tilted. Also load the spreadsheet (.csv) of the same contacts exported from Curry: it replaces the coordinates and keeps your properties.');
  if(S.tkr&&!V)w.push('Contacts are set to FreeSurfer surface coordinates (tkrRAS), but no T1 is loaded, so they are not converted yet.');
  if(S.tkr&&V&&!conformed(V))w.push('The tkrRAS conversion needs the FreeSurfer-conformed volume (T1.mgz, orig.mgz or brainmask.mgz). The loaded T1 does not look like one, so contacts may be misplaced.');
  if(V){const o=S.pts.filter(p=>mulv(V.I,sub(p.p,V.t)).some((c,i)=>c<0||c>V.dims[i]-1)).length;if(o)w.push(o+' contact(s) fall outside the T1 volume.')}}
@@ -181,16 +182,29 @@ function ui(){$('#rad').checked=S.rad;$('#tkr').checked=S.tkr;document.querySele
 function kind(u){if(u[0]==31&&u[1]==139||isMgh(u))return'nii';if(u.length>348&&u[344]==110&&u[345]==43&&u[346]==49)return'nii';
  if(u[0]==80&&u[1]==75){try{if(fflate.unzipSync(u,{filter:f=>f.name=='manifest.json'})['manifest.json'])return'ses'}catch{}return'tbl'}
  return new TextDecoder().decode(u.subarray(0,1e6)).includes('LOCATION_LIST')?'pom':'tbl'}
+/* Curry spreadsheet export (Label, x [mm], y [mm], z [mm], normals, strength): only labels and XYZ are kept. Unlike the POM (PAN frame), these are image coordinates.
+   Contacts that are already loaded get the new coordinates and keep their properties */
+function impCurry(R,cl,cs){
+ const old=new Map(S.pts.map(p=>[p.n.toUpperCase(),p])),P=[],seen=new Set();
+ R.forEach((r,k)=>{const n=String(r[cl]).trim(),p0=cs.map(c=>r[c]===''?NaN:Number(r[c]));if(!n||p0.some(isNaN))return;const u=n.toUpperCase(),o=old.get(u),m=n.match(/^(.*?)(\d+)$/);
+  if(seen.has(u))throw Error('The Curry spreadsheet lists '+n+' more than once. Nothing was changed.');
+  seen.add(u);P.push({n:o?o.n:n,e:o?o.e:m?m[1]:n,i:o?o.i:m?+m[2]:k+1,p0,p:[...p0],v:o?o.v:{}})});
+ if(!P.length)throw Error('No rows with a label and numeric x, y and z in the Curry spreadsheet.');
+ const miss=S.pts.filter(p=>!seen.has(p.n.toUpperCase())).map(p=>p.n);
+ if(miss.length)throw Error(miss.length+' loaded contacts are not in the Curry spreadsheet ('+miss.slice(0,12).join(', ')+(miss.length>12?', …':'')+'). Nothing was changed. If it belongs to another patient, use Unload data first.');
+ const had=S.pts.length,sf=S.surf,fl=S.flip.some(f=>f<0);S.flip=[1,1,1];S.src='curry';setPts(P);if(had)S.surf={...S.surf,...sf};
+ note(P.length+' contacts on '+eles().length+' electrodes: coordinates read from the Curry spreadsheet'+(had?', properties kept.':'.')+(fl?' The flip boxes were reset.':''))}
 function impTbl(buf){
  const wb=XLSX.read(buf,{type:'array'}),R=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:''});if(!R.length)throw Error('The table is empty.');
- const cols=Object.keys(R[0]),fc=n=>cols.find(c=>c.trim().toLowerCase()==n),cx=fc('x'),cy=fc('y'),cz=fc('z'),ce=fc('electrode'),cc=fc('contact'),skip=/^(name|contact|electrode|x|y|z)$/i;
+ const cols=Object.keys(R[0]),fc=n=>cols.find(c=>c.trim().toLowerCase()==n),cq=['label','x [mm]','y [mm]','z [mm]'].map(fc);if(cq.every(Boolean))return impCurry(R,cq[0],cq.slice(1));
+ const cx=fc('x'),cy=fc('y'),cz=fc('z'),ce=fc('electrode'),cc=fc('contact'),skip=/^(name|contact|electrode|x|y|z)$/i;
  const nk=cols.find(c=>/^name$/i.test(c.trim())),key=r=>String(nk?r[nk]:ce&&cc?r[ce]+''+r[cc]:r[cols[0]]).trim();
  if(!S.pts.length){
   if(!(cx&&cy&&cz))throw Error('Load the contacts (.pom) first, or use a table with X, Y and Z columns.');
   if(!nk&&!(ce&&cc))throw Error('A table that supplies coordinates needs a Name column (for example LFAM1), or Electrode and Contact columns.');
   const P=[];R.forEach((r,k)=>{const n=key(r),p0=[r[cx],r[cy],r[cz]].map(v=>v===''?NaN:Number(v));if(!n||p0.some(isNaN))return;const m=n.match(/^(.*?)(\d+)$/);P.push({n,e:m?m[1]:n,i:m?+m[2]:k+1,p0,p:[...p0],v:{}})});
   if(!P.length)throw Error('No rows with a name and numeric X, Y and Z.');
-  setPts(P);note(P.length+' contacts on '+eles().length+' electrodes read from the table coordinates.')}
+  S.src=null;setPts(P);note(P.length+' contacts on '+eles().length+' electrodes read from the table coordinates.')}
  else if(cx&&cy&&cz)note('The table has X, Y, Z columns, but contacts are already loaded, so only the properties were matched by name. Use Unload data first to take coordinates from the table.');
  const nm0=nk||cols[0];
  cols.filter(c=>c!==nm0&&!skip.test(c.trim())).forEach(c=>{const k=c.trim();if(!S.props.some(q=>q.k.toLowerCase()==k.toLowerCase()))S.props.push({k,shape:'circle',col:PAL[S.props.length%PAL.length],on:true})});
@@ -203,17 +217,18 @@ async function ingest(files){try{$('#msg').replaceChildren();
  for(const f of files){await prog('Reading file…');const b=new Uint8Array(await f.arrayBuffer()),k=kind(b);
   if(k=='nii'){await prog('Removing identifying header fields…');const r=b[0]==31&&b[1]==139?await gunzip(b):b;setVol(parseNii(isMgh(r)?mgh2nii(r):r));note('T1 loaded. Header scrubbed.')}
   else if(k=='ses')await loadSes(b);
-  else if(k=='pom'){await prog('Reading contacts…');setPts(parsePom(new TextDecoder().decode(b)));note(S.pts.length+' contacts on '+eles().length+' electrodes.')}
+  else if(k=='pom'&&S.src=='curry'&&S.pts.length)note('The .pom was ignored: the contacts already have coordinates from a Curry spreadsheet. For another patient, use Unload data first.');
+  else if(k=='pom'){await prog('Reading contacts…');const P=parsePom(new TextDecoder().decode(b));S.src='pom';setPts(P);note(S.pts.length+' contacts on '+eles().length+' electrodes.')}
   else{await prog('Importing table…');impTbl(b)}}}
  catch(e){note(e.message,1)}finally{done();ui()}}
 
 /* ---------- session, export, cache ---------- */
 const csv=()=>'name,'+S.props.map(q=>q.k).join(',')+'\n'+S.pts.map(p=>p.n+','+S.props.map(q=>p.v[q.k]===undefined?'':p.v[q.k]).join(',')).join('\n');
-async function pack(){if(!S.pts.length&&!S.vol)throw Error('Nothing to save yet.');const en=fflate.strToU8,F={'manifest.json':en(JSON.stringify({v:1,flip:S.flip,tkr:S.tkr,rad:S.rad,props:S.props,sel:S.sel,wl:S.vol&&S.vol.wl,hide:[...S.hide],surf:S.surf})),
+async function pack(){if(!S.pts.length&&!S.vol)throw Error('Nothing to save yet.');const en=fflate.strToU8,F={'manifest.json':en(JSON.stringify({v:1,flip:S.flip,tkr:S.tkr,src:S.src,rad:S.rad,props:S.props,sel:S.sel,wl:S.vol&&S.vol.wl,hide:[...S.hide],surf:S.surf})),
  'contacts.csv':en('name,x,y,z\n'+S.pts.map(p=>[p.n,...p.p0].join(',')).join('\n')),'properties.csv':en(csv())};
  if(S.vol)F['t1.nii.gz']=[S.vol.gz||(S.vol.gz=await gzip(S.vol.raw)),{level:0}];return fflate.zipSync(F)}
 async function loadSes(u){await prog('Loading session…');const z=fflate.unzipSync(u),de=fflate.strFromU8,M=JSON.parse(de(z['manifest.json'])),L=de(z['contacts.csv']).trim().split('\n').slice(1),Pr=de(z['properties.csv']).trim().split('\n'),ks=Pr[0].split(',').slice(1);
- S.props=M.props;S.flip=M.flip;S.tkr=!!M.tkr;S.rad=M.rad;
+ S.props=M.props;S.flip=M.flip;S.tkr=!!M.tkr;S.src=M.src||null;S.rad=M.rad;
  setPts(L.map((l,k)=>{const[n,x,y,w]=l.split(','),m=n.match(/^(.*?)(\d+)$/),v={};Pr[k+1].split(',').slice(1).forEach((s,j)=>{if(s!=='')v[ks[j]]=+s});return{n,e:m?m[1]:n,i:m?+m[2]:k+1,p0:[+x,+y,+w],p:[0,0,0],v}}));
  S.hide=new Set(M.hide||[]);S.surf=M.surf||S.surf;
  if(z['t1.nii.gz']){await prog('Loading T1…');const V=parseNii(await gunzip(z['t1.nii.gz']));V.gz=z['t1.nii.gz'];if(M.wl)V.wl=M.wl;setVol(V)}
@@ -261,7 +276,7 @@ $('#tu').onclick=()=>rot3(S.rot[0],S.rot[1]+.26);$('#td').onclick=()=>rot3(S.rot
 $('#bs').onclick=()=>guard(async()=>{await prog('Packing session…');dl(new Blob([await pack()]),'session.ieegrev')});
 $('#bb').onclick=()=>guard(async()=>{await prog('Saving in browser…');const u=await pack(),L=lsGet(),id=L.reduce((m,s)=>Math.max(m,s.id),0)+1;await kv('readwrite',o=>o.put(u,id));L.push({id,at:new Date().toISOString().slice(0,16).replace('T',' ')});localStorage.setItem('ieegrev.ses',JSON.stringify(L));sesList();note('Saved in this browser as Session '+id+'.')});
 $('#bx').onclick=()=>xl(0);$('#bt').onclick=()=>xl(1);
-const unload=()=>{S.vol=null;S.tkr=false;S.pts=[];S.sel=-1;S.hide.clear();S.open.clear();$('#msg').replaceChildren()};
+const unload=()=>{S.vol=null;S.tkr=false;S.src=null;S.pts=[];S.sel=-1;S.hide.clear();S.open.clear();$('#msg').replaceChildren()};
 $('#br').onclick=()=>{if(!confirm('Unload the T1 and contacts from this page and remove the automatic working copy kept in this browser? Sessions you saved yourself are not affected.'))return;unload();ui()};
 $('#bc').onclick=()=>guard(async()=>{if(!confirm('Clear cache? This deletes everything stored in this browser (the working copy, saved sessions, custom properties and display settings) and unloads the page.'))return;
  clearTimeout(pt);await new Promise(r=>{const q=indexedDB.deleteDatabase('ieegrev');q.onsuccess=q.onerror=q.onblocked=r});localStorage.clear();
