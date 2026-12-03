@@ -79,7 +79,7 @@ function setVol(V){S.vol=V;zoom0();const lo=$('#lo'),hi=$('#hi');for(const r of[
 /* ---------- drawing ---------- */
 function pth(x,X,Y,r,s){x.beginPath();if(s=='square')x.rect(X-r,Y-r,2*r,2*r);else if(s=='triangle'){x.moveTo(X,Y-r*1.2);x.lineTo(X+r*1.1,Y+r*.8);x.lineTo(X-r*1.1,Y+r*.8);x.closePath()}else if(s=='diamond'){x.moveTo(X,Y-r*1.3);x.lineTo(X+r*1.3,Y);x.lineTo(X,Y+r*1.3);x.lineTo(X-r*1.3,Y);x.closePath()}else x.arc(X,Y,r,0,7)}
 function mk(x,X,Y,r,p,a=1){const on=S.props.filter(q=>q.on&&p.v[q.k]===1),sh=on.filter(q=>q.shape!='circle'),co=on,s0=sh[0]?sh[0].shape:'circle';
- if(!S.props.some(q=>p.v[q.k]!==undefined))r*=.6;
+ if(!S.props.some(q=>!q.txt&&p.v[q.k]!==undefined))r*=.6;
  x.globalAlpha=a;pth(x,X,Y,r,s0);
  if(co.length){x.save();x.clip();co.forEach((q,i)=>{x.fillStyle=q.col;x.fillRect(X-r*1.4+i*2.8*r/co.length,Y-r*1.4,2.8*r/co.length+1,2.8*r)});x.restore();pth(x,X,Y,r,s0)}
  else{x.fillStyle=sh[0]?sh[0].col:'#8b95a5';x.fill()}
@@ -158,23 +158,30 @@ function draw(){slUi();['3d','t1','ax'].forEach(v=>$('#v'+v).hidden=v!=S.view);d
 function selp(i){S.sel=i;if(i>=0){S.cur=[...S.pts[i].p];S.open.add(S.pts[i].e);zsel(S.pts[i])}renderTbl();draw()}
 /* ticking remembers an earlier "no" (p.w), so that unticking goes back to what was there before: "no" or blank */
 function setYes(p,k,on){const w=p.w||(p.w={});if(on){if(p.v[k]===0)w[k]=0;p.v[k]=1}else{if(w[k]===0)p.v[k]=0;else delete p.v[k];delete w[k]}}
+/* free-text cell (properties with txt:true). Clicking into it also selects the contact; Enter goes to the next open row */
+function txCell(p,i,q,n){const e=E('input',{className:'tx',value:p.v[q.k]||'',title:q.k,onclick:ev=>ev.stopPropagation(),
+ oninput:()=>{const s=e.value.trim();if(s)p.v[q.k]=s;else delete p.v[q.k];persist()},
+ onfocus:()=>{if(S.sel==i)return;S.sel=i;S.cur=[...p.p];zsel(p);document.querySelectorAll('#tbl tr.sel').forEach(r=>r.classList.remove('sel'));e.closest('tr').classList.add('sel');draw()},
+ onkeydown:ev=>{if(ev.key!='Enter')return;const L=[...document.querySelectorAll('#tbl .tx')].filter(o=>o.dataset.n==n),o=L[L.indexOf(e)+1];if(o)o.focus()}});e.dataset.n=n;return e}
 function renderTbl(){const on=S.props.filter(q=>q.on),T=$('#tbl'),rows=[E('tr',{},E('th',{textContent:'Contact'}),...on.map(q=>{const n=S.props.indexOf(q),nm=nmBox(q);return E('th',{ondragover:e=>e.preventDefault(),ondrop:()=>mv(S.drag,n)},grip(n),nm)}))];
  for(const e of eles()){const open=S.open.has(e),P=S.pts.map((p,i)=>[p,i]).filter(([p])=>p.e==e).sort((a,b)=>a[0].i-b[0].i),
   tg=E('button',{textContent:open?'▾':'▸',className:'tri',title:open?'Close':'Open',onclick:()=>{open?S.open.delete(e):S.open.add(e);renderTbl()}}),
   ty=E('select',{title:'Electrode type',onchange:()=>{S.surf[e]=ty.value=='subdural';draw();persist()}},E('option',{value:'depth',textContent:'Depth',selected:!S.surf[e]}),E('option',{value:'subdural',textContent:'Subdural',selected:!!S.surf[e]})),
   sh=E('input',{type:'checkbox',checked:!S.hide.has(e),title:'Show in views',onchange:()=>{sh.checked?S.hide.delete(e):S.hide.add(e);draw();persist()}});
   rows.push(E('tr',{className:'eh'},E('td',{colSpan:on.length+1},E('div',{className:'row'},tg,E('b',{textContent:e+' ('+P.length+')'}),ty,E('label',{},sh,' show in views')))));
-  if(open)for(const[p,i]of P)rows.push(E('tr',{className:i==S.sel?'sel':'',onclick:()=>selp(i)},E('td',{textContent:p.n}),...on.map(q=>{const c=E('input',{type:'checkbox',checked:p.v[q.k]===1,title:q.k,onclick:ev=>ev.stopPropagation(),onchange:()=>{setYes(p,q.k,c.checked);draw();persist()}});return E('td',{},c)})))}
+  if(open)for(const[p,i]of P)rows.push(E('tr',{className:i==S.sel?'sel':'',onclick:()=>selp(i)},E('td',{textContent:p.n}),...on.map(q=>{if(q.txt)return E('td',{},txCell(p,i,q,S.props.indexOf(q)));const c=E('input',{type:'checkbox',checked:p.v[q.k]===1,title:q.k,onclick:ev=>ev.stopPropagation(),onchange:()=>{setYes(p,q.k,c.checked);draw();persist()}});return E('td',{},c)})))}
  T.replaceChildren(...rows);$('#ea').textContent=S.open.size<eles().length?'Open all':'Close all';const r=T.querySelector('tr.sel');if(r)r.scrollIntoView({block:'nearest'})}
 function mv(a,b){if(a==null||a==b||b<0||b>=S.props.length)return;S.props.splice(b,0,S.props.splice(a,1)[0]);cfg();ui()}
+const RES=/^(name|contact|electrode|x|y|z)$/i; /* column names with a fixed meaning */
 function ren(q,inp){const k=inp.value.replace(/[,\n]/g,' ').trim();if(!k||k==q.k){inp.value=q.k;return}
+ if(RES.test(k)){note(k+' is reserved for the contact columns. Choose another name.',1);inp.value=q.k;return}
  if(S.props.some(o=>o!==q&&o.k.toLowerCase()==k.toLowerCase())){note('A property named '+k+' already exists.',1);inp.value=q.k;return}
  S.pts.forEach(p=>{for(const o of[p.v,p.w||{}])if(q.k in o){o[k]=o[q.k];delete o[q.k]}});q.k=k;cfg();ui()}
 function nmBox(q){const nm=E('input',{value:q.k,className:'nm',title:'Click to rename',size:Math.max(3,q.k.length),oninput:()=>{nm.size=Math.max(3,nm.value.length)},onchange:()=>ren(q,nm)});return nm}
 const grip=n=>E('span',{className:'grip',textContent:'⠿',title:'Drag to reorder',draggable:true,ondragstart:()=>{S.drag=n}});
 function renderProps(){$('#props').replaceChildren(...S.props.map((q,n)=>{const cb=E('input',{type:'checkbox',checked:q.on,title:'Show',onchange:()=>{q.on=cb.checked;cfg();ui()}}),
  opt=(L,v)=>L.map(o=>E('option',{value:o,textContent:o,selected:v==o})),s=E('select',{title:'Shape',onchange:()=>{q.shape=s.value;cfg();draw()}},...opt(SHAPES,q.shape)),c=E('input',{type:'color',title:'Color',value:q.col,oninput:()=>{q.col=c.value;cfg();draw()}}),nm=nmBox(q);
- return E('div',{className:'row',ondragover:e=>e.preventDefault(),ondrop:()=>mv(S.drag,n)},grip(n),cb,nm,s,c,E('button',{textContent:'✕',title:'Remove property',onclick:()=>{if(!confirm('Remove the property "'+q.k+'" and its values for all contacts?'))return;S.pts.forEach(p=>{delete p.v[q.k];if(p.w)delete p.w[q.k]});S.props.splice(n,1);cfg();ui()}}))}))}
+ return E('div',{className:'row',ondragover:e=>e.preventDefault(),ondrop:()=>mv(S.drag,n)},grip(n),cb,nm,...(q.txt?[E('span',{className:'tt',textContent:'text'})]:[s,c]),E('button',{textContent:'✕',title:'Remove property',onclick:()=>{if(!confirm('Remove the property "'+q.k+'" and its values for all contacts?'))return;S.pts.forEach(p=>{delete p.v[q.k];if(p.w)delete p.w[q.k]});S.props.splice(n,1);cfg();ui()}}))}))}
 function check(){const w=[],V=S.vol;if(S.pts.length){const cx=V?cen(V)[0]:0,bad=[];
  for(const e of eles()){const s=e[0].toUpperCase();if(s!='L'&&s!='R')continue;const P=S.pts.filter(p=>p.e==e);if(P.filter(p=>(p.p[0]-cx)*(s=='L'?1:-1)>0).length>P.length/2)bad.push(e)}
  if(bad.length)w.push('Left/right mismatch between electrode letter and x position: '+bad.join(', ')+'. Try the flip toggles.');
@@ -187,15 +194,36 @@ function check(){const w=[],V=S.vol;if(S.pts.length){const cx=V?cen(V)[0]:0,bad=
   if(b.length)w.push(b.length+' contact(s) lie within '+DEF_NEAR+' mm of the region removed by defacing: '+b.join(', ')+'. Check that no brain was removed there.')}
  if(V){const o=S.pts.filter(p=>mulv(V.I,sub(p.p,V.t)).some((c,i)=>c<0||c>V.dims[i]-1)).length;if(o)w.push(o+' contact(s) fall outside the T1 volume.')}}
  $('#warn').replaceChildren(...w.map(t=>E('div',{textContent:'⚠ '+t})))}
-function ui(){$('#rad').checked=S.rad;$('#tkr').checked=S.tkr;document.querySelectorAll('.fl').forEach((c,i)=>c.checked=S.flip[i]<0);renderProps();renderTbl();check();draw();persist()}
+const HL=/^__EMPTY(_\d+)?$/; /* SheetJS's name for a column without a header. Empty ones left over from earlier imports are removed */
+function ui(){S.props=S.props.filter(q=>!HL.test(q.k)||S.pts.some(p=>p.v[q.k]!==undefined));$('#rad').checked=S.rad;$('#tkr').checked=S.tkr;document.querySelectorAll('.fl').forEach((c,i)=>c.checked=S.flip[i]<0);renderProps();renderTbl();check();draw();persist()}
 
 /* ---------- import ---------- */
 function kind(u){if(u[0]==31&&u[1]==139||isMgh(u))return'nii';if(u.length>348&&u[344]==110&&u[345]==43&&u[346]==49)return'nii';
  if(u[0]==80&&u[1]==75){try{if(fflate.unzipSync(u,{filter:f=>f.name=='manifest.json'})['manifest.json'])return'ses'}catch{}return'tbl'}
  return new TextDecoder().decode(u.subarray(0,1e6)).includes('LOCATION_LIST')?'pom':'tbl'}
-/* Curry spreadsheet export (Label, x [mm], y [mm], z [mm], normals, strength): only labels and XYZ are kept. Unlike the POM (PAN frame), these are image coordinates.
+/* the columns of a table that are not names or coordinates. key = contact name of a row, drop = columns to leave out */
+function impProps(R,cols,key,drop){
+ const by=new Map(S.pts.map(p=>[p.n.toUpperCase(),p])),un=[],hit=new Map(),named=R.filter(key);
+ for(const r of named){const p=by.get(key(r).toUpperCase());p?hit.set(p,r):un.push(key(r))}
+ /* yes/no columns become tick boxes, other columns free text. A property that already holds ticks, or a tick-box property that gets any yes/no, stays a tick box */
+ const yn=s=>/^(y|yes|1|true)$/i.test(s)?1:/^(n|no|0|false)$/i.test(s)?0:undefined,txt=[],cell=(r,c)=>String(r[c]).trim();
+ for(const c of cols){const k=c.replace(/\s*[,\n]\s*/g,' ').trim();if(drop(c)||RES.test(k))continue;
+  const F=named.map(r=>cell(r,c)).filter(Boolean),b=F.filter(s=>yn(s)!==undefined).length;
+  if(!k||HL.test(k)){S.props=S.props.filter(q=>q.k!==k);S.pts.forEach(p=>{delete p.v[k];if(p.w)delete p.w[k]});if(F.length)note('A column without a header was skipped ('+F.length+' value(s)). Give it a header to load it.',1);continue}
+  if(!F.length)continue; /* empty column: skipped, existing values stay */
+  let q=S.props.find(q=>q.k.toLowerCase()==k.toLowerCase());
+  if(!q){S.props.push(q={k,shape:'circle',col:PAL[S.props.length%PAL.length],on:true,txt:b<F.length});if(q.txt&&b)note(k+' has other values besides yes/no, so it was read as free text.')}
+  else if(!q.txt&&!b&&!S.pts.some(p=>p.v[q.k]!==undefined))q.txt=true;
+  for(const[p,r]of hit){const s=cell(r,c);if(p.w)delete p.w[q.k];if(!q.txt)p.v[q.k]=yn(s);else if(s)p.v[q.k]=s;else delete p.v[q.k]}
+  if(!q.txt&&b<F.length)note(k+' has tick boxes: '+(F.length-b)+' value(s) that are not yes/no were left blank.',1);
+  if(q.txt){const V=S.pts.filter(p=>p.v[q.k]);if(V.length&&V.every(p=>yn(p.v[q.k])!==undefined)){V.forEach(p=>{p.v[q.k]=yn(p.v[q.k])});q.txt=false}}
+  if(q.txt)txt.push(q.k)}
+ if(txt.length)note('Read as free text: '+txt.join(', ')+'. Make sure these columns do not contain patient identifiers: they are saved and exported.');
+ cfg();note('Property table: '+hit.size+' contacts matched; '+(S.pts.length-hit.size)+' contacts without a row.');
+ if(un.length)note(un.length+' table rows matched no contact: '+un.slice(0,12).join(', ')+(un.length>12?', …':''),1)}
+/* Curry spreadsheet export (Label, x [mm], y [mm], z [mm], nx, ny, nz, Strength): normals and strength are dropped, any other column is read like in a property table. Unlike the POM (PAN frame), these are image coordinates.
    Contacts that are already loaded get the new coordinates and keep their properties */
-function impCurry(R,cl,cs){
+function impCurry(R,cols,cl,cs){
  const old=new Map(S.pts.map(p=>[p.n.toUpperCase(),p])),P=[],seen=new Set();
  R.forEach((r,k)=>{const n=String(r[cl]).trim(),p0=cs.map(c=>r[c]===''?NaN:Number(r[c]));if(!n||p0.some(isNaN))return;const u=n.toUpperCase(),o=old.get(u),m=n.match(/^(.*?)(\d+)$/);
   if(seen.has(u))throw Error('The Curry spreadsheet lists '+n+' more than once. Nothing was changed.');
@@ -204,11 +232,15 @@ function impCurry(R,cl,cs){
  const miss=S.pts.filter(p=>!seen.has(p.n.toUpperCase())).map(p=>p.n);
  if(miss.length)throw Error(miss.length+' loaded contacts are not in the Curry spreadsheet ('+miss.slice(0,12).join(', ')+(miss.length>12?', …':'')+'). Nothing was changed. If it belongs to another patient, use Unload data first.');
  const had=S.pts.length,sf=S.surf,fl=S.flip.some(f=>f<0);S.flip=[1,1,1];S.src='curry';setPts(P);if(had)S.surf={...S.surf,...sf};
- note(P.length+' contacts on '+eles().length+' electrodes: coordinates read from the Curry spreadsheet'+(had?', properties kept.':'.')+(fl?' The flip boxes were reset.':''))}
+ note(P.length+' contacts on '+eles().length+' electrodes: coordinates read from the Curry spreadsheet'+(had?', properties kept.':'.')+(fl?' The flip boxes were reset.':''));
+ const drop=c=>c===cl||cs.includes(c)||/^(n[xyz]|strength( *\[.*\])?)$/i.test(c.trim());if(cols.some(c=>!drop(c)))impProps(R,cols,r=>String(r[cl]).trim(),drop)}
+/* csv text: read as UTF-8 when valid, otherwise as Windows-1254 (Western and Turkish letters, and the µ of Curry), and keep cells as typed (no dates or formulas made from text). xlsx, xls and UTF-16 go to SheetJS as they are */
+function rdTbl(u){if(!(u[0]==80&&u[1]==75||u[0]==0xD0&&u[1]==0xCF||u[0]==0xFF&&u[1]==0xFE||u[0]==0xFE&&u[1]==0xFF)){let t;try{t=new TextDecoder('utf-8',{fatal:true}).decode(u)}catch{t=new TextDecoder('windows-1254').decode(u)}return XLSX.read(t,{type:'string',raw:true})}
+ return XLSX.read(u,{type:'array'})}
 function impTbl(buf){
- const wb=XLSX.read(buf,{type:'array'}),R=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:''});if(!R.length)throw Error('The table is empty.');
- const cols=Object.keys(R[0]),fc=n=>cols.find(c=>c.trim().toLowerCase()==n),cq=['label','x [mm]','y [mm]','z [mm]'].map(fc);if(cq.every(Boolean))return impCurry(R,cq[0],cq.slice(1));
- const cx=fc('x'),cy=fc('y'),cz=fc('z'),ce=fc('electrode'),cc=fc('contact'),skip=/^(name|contact|electrode|x|y|z)$/i;
+ const wb=rdTbl(buf),R=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:''});if(!R.length)throw Error('The table is empty.');
+ const cols=Object.keys(R[0]),fc=n=>cols.find(c=>c.trim().toLowerCase()==n),cq=['label','x [mm]','y [mm]','z [mm]'].map(fc);if(cq.every(Boolean))return impCurry(R,cols,cq[0],cq.slice(1));
+ const cx=fc('x'),cy=fc('y'),cz=fc('z'),ce=fc('electrode'),cc=fc('contact');
  const nk=cols.find(c=>/^name$/i.test(c.trim())),key=r=>String(nk?r[nk]:ce&&cc?r[ce]+''+r[cc]:r[cols[0]]).trim();
  if(!S.pts.length){
   if(!(cx&&cy&&cz))throw Error('Load the contacts (.pom) first, or use a table with X, Y and Z columns.');
@@ -217,13 +249,7 @@ function impTbl(buf){
   if(!P.length)throw Error('No rows with a name and numeric X, Y and Z.');
   S.src=null;setPts(P);note(P.length+' contacts on '+eles().length+' electrodes read from the table coordinates.')}
  else if(cx&&cy&&cz)note('The table has X, Y, Z columns, but contacts are already loaded, so only the properties were matched by name. Use Unload data first to take coordinates from the table.');
- const nm0=nk||cols[0];
- cols.filter(c=>c!==nm0&&!skip.test(c.trim())).forEach(c=>{const k=c.trim();if(!S.props.some(q=>q.k.toLowerCase()==k.toLowerCase()))S.props.push({k,shape:'circle',col:PAL[S.props.length%PAL.length],on:true})});
- const by=new Map(S.pts.map(p=>[p.n.toUpperCase(),p])),un=[],hit=new Set();
- for(const r of R){const nm=key(r);if(!nm)continue;const p=by.get(nm.toUpperCase());if(!p){un.push(nm);continue}hit.add(p);
-  for(const c of cols){const q=S.props.find(q=>q.k.toLowerCase()==c.trim().toLowerCase());if(!q||c===nm0)continue;const s=String(r[c]).trim().toLowerCase();p.v[q.k]=/^(y|yes|1|true)$/.test(s)?1:/^(n|no|0|false)$/.test(s)?0:undefined;if(p.w)delete p.w[q.k]}}
- cfg();note('Property table: '+hit.size+' contacts matched; '+(S.pts.length-hit.size)+' contacts without a row.');
- if(un.length)note(un.length+' table rows matched no contact: '+un.slice(0,12).join(', ')+(un.length>12?', …':''),1)}
+ impProps(R,cols,key,c=>c===(nk||cols[0]))}
 /* fail closed: a T1 whose face could not be removed is not shown or stored. The other files still load */
 async function noFace(V){try{await deface(V);return true}catch(e){S.vol=null;note('The T1 was not loaded, because its face could not be removed: '+e.message+'. To view it anyway, tick "Load the next T1 without defacing" under Display and load the T1 file again.',1);return false}}
 async function ingest(files){try{$('#msg').replaceChildren();
@@ -238,15 +264,16 @@ async function ingest(files){try{$('#msg').replaceChildren();
  catch(e){note(e.message,1)}finally{done();ui()}}
 
 /* ---------- session, export, cache ---------- */
-const csv=()=>'name,'+S.props.map(q=>q.k).join(',')+'\n'+S.pts.map(p=>p.n+','+S.props.map(q=>p.v[q.k]===undefined?'':p.v[q.k]).join(',')).join('\n');
+const csv=()=>'name,'+S.props.filter(q=>!q.txt).map(q=>q.k).join(',')+'\n'+S.pts.map(p=>p.n+','+S.props.filter(q=>!q.txt).map(q=>p.v[q.k]===undefined?'':p.v[q.k]).join(',')).join('\n');
 /* the T1 that may be saved: never one whose face is still there */
 const svol=()=>S.vol&&S.vol.def&&!S.vol.face?S.vol:null;
-async function pack(){const V=svol();if(!S.pts.length&&!V)throw Error('Nothing to save yet.');const en=fflate.strToU8,F={'manifest.json':en(JSON.stringify({v:2,deface:V?{M:V.def,ver:1}:undefined,flip:S.flip,tkr:S.tkr,src:S.src,rad:S.rad,props:S.props,sel:S.sel,wl:V&&V.wl,hide:[...S.hide],surf:S.surf,was:S.pts.some(p=>p.w&&Object.keys(p.w).length)?S.pts.map(p=>p.w||null):undefined})),
+async function pack(){const V=svol();if(!S.pts.length&&!V)throw Error('Nothing to save yet.');const en=fflate.strToU8,F={'manifest.json':en(JSON.stringify({v:2,deface:V?{M:V.def,ver:1}:undefined,flip:S.flip,tkr:S.tkr,src:S.src,rad:S.rad,props:S.props,sel:S.sel,wl:V&&V.wl,hide:[...S.hide],surf:S.surf,text:S.props.filter(q=>q.txt).map(q=>[q.k,S.pts.map(p=>p.v[q.k]||'')]),was:S.pts.some(p=>p.w&&Object.keys(p.w).length)?S.pts.map(p=>p.w||null):undefined})),
  'contacts.csv':en('name,x,y,z\n'+S.pts.map(p=>[p.n,...p.p0].join(',')).join('\n')),'properties.csv':en(csv())};
  if(V)F['t1.nii.gz']=[V.gz||(V.gz=await gzip(V.raw)),{level:0}];return fflate.zipSync(F)}
 async function loadSes(u){await prog('Loading session…');const z=fflate.unzipSync(u),de=fflate.strFromU8,M=JSON.parse(de(z['manifest.json'])),L=de(z['contacts.csv']).trim().split('\n').slice(1),Pr=de(z['properties.csv']).trim().split('\n'),ks=Pr[0].split(',').slice(1);
  S.vol=null;S.mig=false;S.props=M.props;S.flip=M.flip;S.tkr=!!M.tkr;S.src=M.src||null;S.rad=M.rad;
  setPts(L.map((l,k)=>{const[n,x,y,w]=l.split(','),m=n.match(/^(.*?)(\d+)$/),v={};Pr[k+1].split(',').slice(1).forEach((s,j)=>{if(s!=='')v[ks[j]]=+s});return{n,e:m?m[1]:n,i:m?+m[2]:k+1,p0:[+x,+y,+w],p:[0,0,0],v}}));
+ for(const[k,L]of M.text||[])L.forEach((s,i)=>{if(s&&S.pts[i])S.pts[i].v[k]=s});
  (M.was||[]).forEach((w,i)=>{if(w&&S.pts[i])S.pts[i].w=w});S.hide=new Set(M.hide||[]);S.surf=M.surf||S.surf;
  if(z['t1.nii.gz']){await prog('Loading T1…');const V=parseNii(await gunzip(z['t1.nii.gz']));if(M.wl)V.wl=M.wl;
   if(M.deface){V.def=M.deface.M;V.gz=z['t1.nii.gz'];await defTpl().catch(()=>note('The defacing template could not be loaded, so contacts are not checked against the removed region.',1));setVol(V)}
@@ -262,7 +289,7 @@ function sesList(){$('#ses').replaceChildren(...lsGet().map(s=>E('div',{classNam
   if(!s.d&&S.mig){const u=await pack();await kv('readwrite',o=>o.put(u,s.id));localStorage.setItem('ieegrev.ses',JSON.stringify(lsGet().map(q=>q.id==s.id?{...q,d:1}:q)));sesList();note('The saved browser session was replaced by the defaced one.')}}catch(e){note(e.message,1)}}}),
  E('button',{textContent:'Delete',onclick:async()=>{if(!confirm('Delete this saved session from the browser?'))return;await kv('readwrite',o=>o.delete(s.id));localStorage.setItem('ieegrev.ses',JSON.stringify(lsGet().filter(q=>q.id!=s.id)));sesList()}}))))}
 function dl(blob,name){const a=E('a',{href:URL.createObjectURL(blob),download:name});a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1e4)}
-const rows=b=>S.pts.map(p=>{const r={Name:p.n,Electrode:p.e,Contact:p.i,X:p.p[0],Y:p.p[1],Z:p.p[2]};S.props.forEach(q=>r[q.k]=b?'':p.v[q.k]===1?'yes':p.v[q.k]===0?'no':'');return r});
+const rows=b=>S.pts.map(p=>{const r={Name:p.n,Electrode:p.e,Contact:p.i,X:p.p[0],Y:p.p[1],Z:p.p[2]};S.props.forEach(q=>r[q.k]=b?'':q.txt?p.v[q.k]||'':p.v[q.k]===1?'yes':p.v[q.k]===0?'no':'');return r});
 function xl(b){if(!S.pts.length)return note('Load contacts first.',1);const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(rows(b)),'Contacts');XLSX.writeFile(wb,b?'iEEGrev_unlabeled_coordinates.xlsx':'iEEGrev.xlsx')}
 async function guard(f){try{await f()}catch(e){note(e.message,1)}finally{done()}}
 
@@ -293,7 +320,8 @@ for(const id of['t0','t1','t2']){const cv=$('#'+id);
  c.onpointerup=e=>{if(d&&d.m<4){const r=c.getBoundingClientRect(),X=(e.clientX-r.left)*c.width/r.width,Y=(e.clientY-r.top)*c.height/r.height;let b=-1,bd=14;for(const q of S._pj||[]){const t=Math.hypot(q.X-X,q.Y-Y);if(t<bd){bd=t;b=q.i}}if(b>=0)selp(b)}d=null};
  c.onwheel=e=>{e.preventDefault();S.zoom*=e.deltaY>0?.9:1.1;draw()}}
 $('#ea').onclick=()=>{S.open.size<eles().length?eles().forEach(e=>S.open.add(e)):S.open.clear();renderTbl()};
-$('#ap').onclick=()=>{const k=$('#np').value.replace(/[,\n]/g,' ').trim();if(!k)return;if(S.props.some(q=>q.k.toLowerCase()==k.toLowerCase()))return note('A property named '+k+' already exists.',1);S.props.push({k,shape:'circle',col:PAL[S.props.length%PAL.length],on:true});$('#np').value='';cfg();ui()};
+const addP=txt=>{const k=$('#np').value.replace(/[,\n]/g,' ').trim();if(!k)return $('#np').focus();if(RES.test(k))return note(k+' is reserved for the contact columns. Choose another name.',1);if(S.props.some(q=>q.k.toLowerCase()==k.toLowerCase()))return note('A property named '+k+' already exists.',1);S.props.push({k,shape:'circle',col:PAL[S.props.length%PAL.length],on:true,txt});$('#np').value='';cfg();ui()};
+$('#ap').onclick=()=>addP(false);$('#at').onclick=()=>addP(true);
 function rot3(a,b,c){const[h,t0,r0]=[S.rot[0],S.rot[1],S.rot[2]||0],w=(v,o)=>v-Math.round((v-o)/(2*Math.PI))*2*Math.PI,h1=w(a,h),t1=Math.max(-1.5708,Math.min(1.5708,b)),r1=c==null?r0:w(c,r0),T0=performance.now();
  const f=T=>{const k=Math.min(1,(T-T0)/250),e=k*(2-k);S.rot=[h+(h1-h)*e,t0+(t1-t0)*e,r0+(r1-r0)*e];if(S.view=='3d')d3();if(k<1)requestAnimationFrame(f)};requestAnimationFrame(f)}
 $('#rl').onclick=()=>rot3(S.rot[0]+Math.PI/6,S.rot[1]);$('#rr').onclick=()=>rot3(S.rot[0]-Math.PI/6,S.rot[1]);

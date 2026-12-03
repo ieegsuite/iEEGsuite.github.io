@@ -16,7 +16,7 @@ Review intracranial EEG results per contact on the patient's T1. **For intracran
 
 **T1 (NIfTI or MGZ).** NIfTI-1, little-endian, `.nii` or `.nii.gz`; or FreeSurfer `.mgz` / `.mgh` (first frame only), for example `T1.mgz` or the skull-stripped `brainmask.mgz`. DICOM is not read: convert it first (for example with dcm2niix). Identifying header fields and the face are removed on load, which takes about 10 to 20 seconds (see *Defacing*).
 
-**Contacts (Curry spreadsheet, recommended).** Export the contacts from Curry as a spreadsheet (`.csv` with the columns `Label`, `x [mm]`, `y [mm]`, `z [mm]`). Only labels and coordinates are read; normals and strength are ignored.
+**Contacts (Curry spreadsheet, recommended).** Export the contacts from Curry as a spreadsheet (`.csv` with the columns `Label`, `x [mm]`, `y [mm]`, `z [mm]`). The columns `nx`, `ny`, `nz` and `Strength` are ignored. Any other column, for example locations, is read like a column of the property table (see below).
 - Use this rather than the POM alone. Curry normally writes the POM in its PAN frame, which is set by the patient's nasion and preauricular landmarks. The transform to the T1 is different for every patient and is not stored in the POM, so no fixed conversion exists.
 - If contacts are already loaded (for example from the POM), the spreadsheet replaces their coordinates, keeps their properties and resets the flip boxes. It is refused if a loaded contact is missing from it. A POM loaded after it is ignored.
 - Checked on one patient whose T1 has `c_ras = 0`, where scanner RAS and tkrRAS are the same. For other FreeSurfer volumes, compare a few contacts with Curry and tick the tkrRAS box (below) if they are shifted.
@@ -29,14 +29,17 @@ Review intracranial EEG results per contact on the patient's T1. **For intracran
 
 **Property table.** The first sheet is used. One row per contact.
 
-| Name | SOZ | IZ | Language | Motor |
-|---|---|---|---|---|
-| LFAM1 | yes | no | | no |
-| LFAM2 | yes | yes | no | |
+| Name | SOZ | IZ | Language | Motor | Location |
+|---|---|---|---|---|---|
+| LFAM1 | yes | no | | no | Amygdala |
+| LFAM2 | yes | yes | no | | Amygdala |
 
 - `Name` must match the contact labels (not case-sensitive).
 - Values: `yes`/`no` (also `y`/`n`, `1`/`0`, `true`/`false`). Blank means unknown.
-- Columns called Name, Contact, Electrode, X, Y, Z are not treated as properties. Any other column becomes a property.
+- **Tick boxes or free text:** a column that holds only these values becomes tick boxes. A new column with anything else (for example locations) becomes a free-text column. An existing tick-box property (such as SOZ) stays one if the column has any yes/no or contacts already have values for it; other values in it are left blank and reported.
+- **Empty columns are skipped:** they create no property and do not clear values that contacts already have. Columns without a header are skipped too; the page says so if they hold values.
+- Do not put patient identifiers in free-text columns: the text is saved in sessions and exported.
+- Columns called Name, Contact, Electrode, X, Y, Z are not treated as properties. Any other column becomes a property or a free-text column.
 - Contacts without a row, and rows without a contact, are reported after import.
 - *Export unlabeled coordinates xlsx* downloads a table with every contact's name and X, Y, Z and empty property columns, ready to fill in.
 - **The table can also supply the coordinates.** If you load a table with a Name column (or Electrode and Contact columns) and X, Y, Z columns before any contacts are loaded, the contacts are created from it, so one xlsx can hold both coordinates and properties. If contacts are already loaded, only the properties are matched by name.
@@ -75,7 +78,8 @@ Every T1 is defaced when you load it, before it is shown or stored.
 - Untick a property to hide its column and its marker.
 - Every property has a shape and a colour, and both can be changed. Defaults: SOZ red square, IZ purple triangle, Language light-blue circle, Motor yellow circle.
 - A contact is drawn with the shape of its first property whose shape is not a circle (a second such property shows as a small badge), and filled with the colours of all its properties; two or more colours are split. Contacts with no data are drawn smaller.
-- *Add property* creates a new column. Choose its shape and colour with the two boxes.
+- *Add property* creates a new column of tick boxes. Choose its shape and colour with the two boxes.
+- *Add text column* creates a free-text column, for example for location names. Clicking into a cell also selects that contact, and Enter goes to the next open row. Text columns have no marker in the images. They can be renamed, reordered, hidden and removed like properties, and are kept in sessions and in the xlsx export.
 
 ## Saving and exporting
 
@@ -91,8 +95,9 @@ Every T1 is defaced when you load it, before it is shown or stored.
 - Everything runs in the browser. After the page has loaded, including the defacing files (about 1.6 MB), it makes no network requests. A Content-Security-Policy tag blocks requests to any other site, also from the defacing worker. All libraries are included in `vendor/` (no CDN).
 - File names are never read, shown or stored. Downloads use fixed generic names.
 - T1 header fields that can hold identifiers are cleared on load (data type string, database name, description, auxiliary file, intent name) and header extensions are dropped. MGZ files are converted to a clean NIfTI in memory: only the image and its geometry are kept, and the footer (which can hold command lines and file paths) is dropped. Sessions store this NIfTI.
-- The POM and the Curry spreadsheet are reduced to contact labels and coordinates.
-- Browser storage holds only scrubbed data: the automatic working copy, saved sessions, display settings and panel width.
+- The POM is reduced to contact labels and coordinates. From the Curry spreadsheet, normals and strength are dropped and any extra columns you added are kept.
+- Free text is stored exactly as typed or imported; the page cannot check it for identifiers.
+- Browser storage holds only scrubbed data (apart from free text, see above): the automatic working copy, saved sessions, display settings and panel width.
 - The face is removed from the T1 on load (see *Defacing*). Session files, browser-saved sessions and the automatic working copy contain only the defaced T1. They also hold the matrix that matches the T1 to the template, which the contact check needs; it does not describe the face.
 - Files and browser sessions saved with version 1 still contain the face until you open them here (see *Defacing*).
 - The page cannot control your operating system's recent-files list, the file picker's last folder, or browser crash recovery.

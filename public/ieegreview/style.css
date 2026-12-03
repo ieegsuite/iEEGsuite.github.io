@@ -52,3 +52,4 @@ input[type=text],#np{background:var(--bg);color:var(--t);border:1px solid var(--
 aside .sc{padding:0}
 #tbl th,#tbl td{text-align:center}#tbl th:first-child,#tbl td:first-child{text-align:left}
 #tbl th{white-space:nowrap}
+.tx{width:9rem;background:var(--bg);color:var(--t);border:1px solid var(--b);border-radius:4px;font:inherit;padding:.1rem .3rem}.tt{color:var(--m)}
