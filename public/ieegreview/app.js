@@ -3,7 +3,7 @@ const $=s=>document.querySelector(s),E=(t,p={},...c)=>{const e=Object.assign(doc
 const add=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]],sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],mul=(a,s)=>[a[0]*s,a[1]*s,a[2]*s],dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],crs=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],nrm=a=>mul(a,1/Math.hypot(...a)),mulv=(M,a)=>M.map(r=>dot(r,a));
 const SHAPES=['circle','square','triangle','diamond'],PAL=['#34d399','#f472b6','#fb923c','#a78bfa','#2dd4bf','#f87171'];
 const DEF=()=>[{k:'SOZ',shape:'square',col:'#ef4444',on:true},{k:'IZ',shape:'triangle',col:'#a855f7',on:true},{k:'Language',shape:'circle',col:'#8fd0ff',on:true},{k:'Motor',shape:'circle',col:'#ffd43b',on:true}];
-const S={vol:null,pts:[],flip:[1,1,1],rad:true,sel:-1,cur:[0,0,0],hide:new Set(),open:new Set(),ready:false,surf:{},view:'3d',rot:[0,.12],zoom:1,lbl:false,sl:false,slOn:[true,true,true],tkr:false,src:null,
+const S={vol:null,pts:[],flip:[1,1,1],rad:true,sel:-1,cur:[0,0,0],hide:new Set(),open:new Set(),ready:false,surf:{},view:'3d',rot:[0,.12],zoom:1,lbl:false,sl:false,slOn:[true,true,true],tkr:false,src:null,zt:{k:1,o:[0,0,0]},za:{k:1,o:[0,0,0]},ao:[0,0,0],
  props:DEF()};
 try{const c=JSON.parse(localStorage.getItem('ieegrev.cfg2'));if(c){S.props=c.props;S.rad=c.rad}}catch{}
 const cfg=()=>{try{localStorage.setItem('ieegrev.cfg2',JSON.stringify({props:S.props,rad:S.rad}))}catch{}persist()};
@@ -73,8 +73,8 @@ const vsz=V=>[0,1,2].map(i=>Math.hypot(V.A[0][i],V.A[1][i],V.A[2][i]));
 function tkr2ras(V,p){const[a,b,c]=vsz(V),[nx,ny,nz]=V.dims;return add(mulv(V.A,[nx/2-p[0]/a,ny/2-p[2]/b,nz/2+p[1]/c]),V.t)}
 const conformed=V=>{const s=vsz(V);return V.dims.every(n=>n==V.dims[0])&&s.every(v=>Math.abs(v-s[0])<1e-3)&&[[0,0,-1],[2,1,-1],[1,2,1]].every(([r,c,g])=>V.A[r][c]*g/s[c]>.7)};
 const applyFlip=()=>S.pts.forEach(p=>{p.p=p.p0.map((v,i)=>v*S.flip[i]);if(S.tkr&&S.vol)p.p=tkr2ras(S.vol,p.p)});
-function setPts(P){S.pts=P;applyFlip();classify();S.sel=-1;S.hide.clear();S.open.clear();S.cur=ctr()}
-function setVol(V){S.vol=V;const lo=$('#lo'),hi=$('#hi');for(const r of[lo,hi]){r.min=V.min;r.max=V.max;r.step=(V.max-V.min)/300||1}lo.value=V.wl[0];hi.value=V.wl[1];applyFlip();S.cur=S.pts[S.sel]?[...S.pts[S.sel].p]:ctr()}
+function setPts(P){S.pts=P;zoom0();applyFlip();classify();S.sel=-1;S.hide.clear();S.open.clear();S.cur=ctr()}
+function setVol(V){S.vol=V;zoom0();const lo=$('#lo'),hi=$('#hi');for(const r of[lo,hi]){r.min=V.min;r.max=V.max;r.step=(V.max-V.min)/300||1}lo.value=V.wl[0];hi.value=V.wl[1];applyFlip();S.cur=S.pts[S.sel]?[...S.pts[S.sel].p]:ctr()}
 
 /* ---------- drawing ---------- */
 function pth(x,X,Y,r,s){x.beginPath();if(s=='square')x.rect(X-r,Y-r,2*r,2*r);else if(s=='triangle'){x.moveTo(X,Y-r*1.2);x.lineTo(X+r*1.1,Y+r*.8);x.lineTo(X-r*1.1,Y+r*.8);x.closePath()}else if(s=='diamond'){x.moveTo(X,Y-r*1.3);x.lineTo(X+r*1.3,Y);x.lineTo(X,Y+r*1.3);x.lineTo(X-r*1.3,Y);x.closePath()}else x.arc(X,Y,r,0,7)}
@@ -96,14 +96,19 @@ function plane(cv,c,u,v,fov,cross,lr){
  for(const p of vis()){const d=sub(p.p,c),z=Math.abs(dot(d,n)),a=z<=1.5?1:z<=6?.3:0;if(!a)continue;const X=N/2+dot(d,u)/s,Y=N/2-dot(d,v)/s;mk(x,X,Y,5,p,a);
   if(p===sp&&a==1){x.strokeStyle='#fff';x.lineWidth=2;x.beginPath();x.arc(X,Y,10,0,7);x.stroke()}}
  if(lr){x.fillStyle='#fff';x.font='bold 14px system-ui';x.fillText(S.rad?'R':'L',6,N/2);x.fillText(S.rad?'L':'R',N-16,N/2)}}
+/* zoom of the T1 planes (S.zt) and the along-electrode view (S.za): k = factor, o = shift of the view centre in mm. S.ao = slice shifts of the along-electrode planes in mm */
+const zc=(c,u,v,z)=>add(c,add(mul(u,dot(z.o,u)),mul(v,dot(z.o,v))));
+const zoom0=()=>{S.zt={k:1,o:[0,0,0]};S.za={k:1,o:[0,0,0]};S.ao=[0,0,0]};
+/* after selecting a contact: back to its own slices, and centred on it when zoomed in */
+function zsel(p){S.ao=[0,0,0];const a=axis(p.e);S.zt.o=S.zt.k>1?sub(p.p,ctr()):[0,0,0];S.za.o=S.za.k>1&&a?mul(a.d,dot(sub(p.p,a.m),a.d)):[0,0,0]}
 function dT(){const V=S.vol,C=ctr(),ru=S.rad?-1:1,fov=V?Math.max(...[0,1,2].map(i=>V.dims[i]*Math.hypot(V.A[0][i],V.A[1][i],V.A[2][i]))):200;
- [[[ru,0,0],[0,1,0],[0,0,1]],[[ru,0,0],[0,0,1],[0,1,0]],[[0,-1,0],[0,0,1],[1,0,0]]].forEach(([u,v,n],i)=>plane($('#t'+i),add(C,mul(n,dot(sub(S.cur,C),n))),u,v,fov,1,i<2))}
+ [[[ru,0,0],[0,1,0],[0,0,1]],[[ru,0,0],[0,0,1],[0,1,0]],[[0,-1,0],[0,0,1],[1,0,0]]].forEach(([u,v,n],i)=>plane($('#t'+i),zc(add(C,mul(n,dot(sub(S.cur,C),n))),u,v,S.zt),u,v,fov/S.zt.k,1,i<2))}
 function dA(){const p=S.pts[S.sel],m=$('#amsg');
  if(!p){m.textContent='Select a contact first (table, 3D or T1 view).';return}
  const a=axis(p.e);if(!a||S.surf[p.e]){m.textContent=p.e+' is a subdural electrode or has no axis: this view is not available.';return}
- m.textContent=p.n+' on '+p.e+'. Maximum deviation from the fitted axis: '+a.dev.toFixed(1)+' mm'+(a.dev>1.5?' (bent electrode?)':'');
+ m.textContent=p.n+' on '+p.e+'. Maximum deviation from the fitted axis: '+a.dev.toFixed(1)+' mm'+(a.dev>1.5?' (bent electrode?)':'')+(S.ao.some(Boolean)?'. Slices moved by '+S.ao.join(', ')+' mm; select the contact again to go back':'');
  const t=Math.abs(a.d[2])<.9?[0,0,1]:[1,0,0],b=nrm(sub(t,mul(a.d,dot(t,a.d)))),c=crs(a.d,b),len=Math.hypot(...sub(a.P[a.P.length-1].p,a.P[0].p)),fov=Math.max(len+30,60);
- plane($('#a0'),a.m,a.d,b,fov);plane($('#a1'),a.m,a.d,c,fov);plane($('#a2'),p.p,b,c,60)}
+ [[a.m,a.d,b,fov],[a.m,a.d,c,fov],[p.p,b,c,60]].forEach(([o,u,v,f],i)=>{const z=i<2?S.za:{...S.za,o:sub(S.za.o,mul(a.d,dot(S.za.o,a.d)))};plane($('#a'+i),zc(add(o,mul(crs(u,v),S.ao[i])),u,v,z),u,v,f/S.za.k)})}
 /* T1 slices in the 3D view. Axis index = world axis the slice is perpendicular to: 0 sagittal, 1 coronal, 2 axial */
 const OTH=[[1,2],[0,2],[0,1]];
 function box(V){if(V._b)return V._b;const P=[0,1,2,3,4,5,6,7].map(c=>add(mulv(V.A,V.dims.map((n,i)=>c>>i&1?n-1:0)),V.t));
@@ -150,7 +155,7 @@ function d3(){const cv=$('#c3d'),x=cv.getContext('2d'),W=cv.width,H=cv.height,V=
 function draw(){slUi();['3d','t1','ax'].forEach(v=>$('#v'+v).hidden=v!=S.view);document.querySelectorAll('[data-v]').forEach(b=>b.classList.toggle('on',b.dataset.v==S.view));({'3d':d3,t1:dT,ax:dA})[S.view]()}
 
 /* ---------- panels ---------- */
-function selp(i){S.sel=i;if(i>=0){S.cur=[...S.pts[i].p];S.open.add(S.pts[i].e)}renderTbl();draw()}
+function selp(i){S.sel=i;if(i>=0){S.cur=[...S.pts[i].p];S.open.add(S.pts[i].e);zsel(S.pts[i])}renderTbl();draw()}
 /* ticking remembers an earlier "no" (p.w), so that unticking goes back to what was there before: "no" or blank */
 function setYes(p,k,on){const w=p.w||(p.w={});if(on){if(p.v[k]===0)w[k]=0;p.v[k]=1}else{if(w[k]===0)p.v[k]=0;else delete p.v[k];delete w[k]}}
 function renderTbl(){const on=S.props.filter(q=>q.on),T=$('#tbl'),rows=[E('tr',{},E('th',{textContent:'Contact'}),...on.map(q=>{const n=S.props.indexOf(q),nm=nmBox(q);return E('th',{ondragover:e=>e.preventDefault(),ondrop:()=>mv(S.drag,n)},grip(n),nm)}))];
@@ -274,9 +279,14 @@ $('#lo').oninput=$('#hi').oninput=()=>{if(S.vol){S.vol.wl=[+$('#lo').value,+$('#
 document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{S.view=b.dataset.v;draw()});
 const step=d=>{const e=S.pts[S.sel]&&S.pts[S.sel].e,P=S.pts.map((q,i)=>[q,i]).filter(([q])=>q.e==e).sort((a,b)=>a[0].i-b[0].i),k=P.findIndex(([,i])=>i==S.sel)+d;if(P[k])selp(P[k][1])};
 $('#prev').onclick=()=>step(-1);$('#next').onclick=()=>step(1);
+/* Ctrl (or Cmd) + scroll: zoom, keeping the point under the pointer in place. Returns false for a plain scroll. lo = smallest factor: the along-electrode view starts as a close-up, so it can also zoom out to the whole head */
+function zwheel(e,cv,z,lo=1){e.preventDefault();if(!(e.ctrlKey||e.metaKey)||!cv._g)return!!(e.ctrlKey||e.metaKey);
+ const g=cv._g,r=cv.getBoundingClientRect(),dy=e.deltaY*(e.deltaMode?33:1),k=Math.max(lo,Math.min(12,z.k*Math.exp(-Math.max(-60,Math.min(60,dy))*.003))),w=add(mul(g.u,((e.clientX-r.left)/r.width-.5)*g.N*g.s),mul(g.v,(.5-(e.clientY-r.top)/r.height)*g.N*g.s));
+ z.o=k>lo?add(z.o,mul(w,1-z.k/k)):[0,0,0];z.k=k;draw();return true}
+['a0','a1','a2'].forEach((id,i)=>{const cv=$('#'+id);cv.onwheel=e=>{const p=S.pts[S.sel];if(zwheel(e,cv,S.za,.2)||!p||!e.deltaY||S.surf[p.e]||!axis(p.e))return;S.ao[i]+=e.deltaY>0?-1:1;draw()}});
 for(const id of['t0','t1','t2']){const cv=$('#'+id);
  cv.onclick=e=>{const r=cv.getBoundingClientRect(),g=cv._g,px=(e.clientX-r.left)*g.N/r.width,py=(e.clientY-r.top)*g.N/r.height;S.cur=add(add(g.c,mul(g.u,(px-g.N/2)*g.s)),mul(g.v,(g.N/2-py)*g.s));draw()};
- cv.onwheel=e=>{e.preventDefault();S.cur=add(S.cur,mul(crs(cv._g.u,cv._g.v),e.deltaY>0?-1:1));draw()}}
+ cv.onwheel=e=>{if(zwheel(e,cv,S.zt)||!e.deltaY)return;S.cur=add(S.cur,mul(crs(cv._g.u,cv._g.v),e.deltaY>0?-1:1));draw()}}
 {const c=$('#c3d');let d=null;
  c.onpointerdown=e=>{d={x:e.clientX,y:e.clientY,m:0};c.setPointerCapture(e.pointerId)};
  c.onpointermove=e=>{if(!d)return;const dx=e.clientX-d.x,dy=e.clientY-d.y;d.m+=Math.abs(dx)+Math.abs(dy);if(e.shiftKey)S.rot[2]=(S.rot[2]||0)+dx*.01;else{S.rot[0]-=dx*.01;S.rot[1]=Math.max(-1.5708,Math.min(1.5708,S.rot[1]+dy*.01))}d.x=e.clientX;d.y=e.clientY;draw()};
@@ -293,7 +303,7 @@ $('#tu').onclick=()=>rot3(S.rot[0],S.rot[1]+.26);$('#td').onclick=()=>rot3(S.rot
 $('#bs').onclick=()=>guard(async()=>{await prog('Packing session…');dl(new Blob([await pack()]),'session.ieegrev');if(left())note(left().trim(),1)});
 $('#bb').onclick=()=>guard(async()=>{await prog('Saving in browser…');const u=await pack(),L=lsGet(),id=L.reduce((m,s)=>Math.max(m,s.id),0)+1;await kv('readwrite',o=>o.put(u,id));L.push({id,d:1,at:new Date().toISOString().slice(0,16).replace('T',' ')});localStorage.setItem('ieegrev.ses',JSON.stringify(L));sesList();note('Saved in this browser as Session '+id+'.'+left())});
 $('#bx').onclick=()=>xl(0);$('#bt').onclick=()=>xl(1);
-const unload=()=>{S.vol=null;S.tkr=false;S.src=null;S.pts=[];S.sel=-1;S.hide.clear();S.open.clear();$('#msg').replaceChildren()};
+const unload=()=>{zoom0();S.vol=null;S.tkr=false;S.src=null;S.pts=[];S.sel=-1;S.hide.clear();S.open.clear();$('#msg').replaceChildren()};
 $('#br').onclick=()=>{if(!confirm('Unload the T1 and contacts from this page and remove the automatic working copy kept in this browser? Sessions you saved yourself are not affected.'))return;unload();ui()};
 $('#bc').onclick=()=>guard(async()=>{if(!confirm('Clear cache? This deletes everything stored in this browser (the working copy, saved sessions, custom properties and display settings) and unloads the page.'))return;
  clearTimeout(pt);await new Promise(r=>{const q=indexedDB.deleteDatabase('ieegrev');q.onsuccess=q.onerror=q.onblocked=r});localStorage.clear();
