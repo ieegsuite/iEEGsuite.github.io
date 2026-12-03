@@ -38,7 +38,7 @@ progress{width:100%;margin:.6rem 0}
 #tl{display:flex;flex-direction:column;gap:.5rem}.dir{font-size:15px}
 #top #banner{border-radius:8px}
 #top #drop{display:grid;place-items:center;margin:0}
-#exp h3{margin-bottom:.2rem}
+#exp h3{margin-bottom:.2rem}#sn{flex:1;min-width:0;max-width:24rem}
 #msg,#warn{padding:0 1rem}
 details{border:1px solid var(--b);border-radius:8px;padding:.4rem .6rem;margin-bottom:.6rem}summary{cursor:pointer;font-weight:600}
 aside .sc{max-height:68vh}

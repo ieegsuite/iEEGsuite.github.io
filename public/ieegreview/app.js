@@ -3,7 +3,7 @@ const $=s=>document.querySelector(s),E=(t,p={},...c)=>{const e=Object.assign(doc
 const add=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]],sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],mul=(a,s)=>[a[0]*s,a[1]*s,a[2]*s],dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],crs=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],nrm=a=>mul(a,1/Math.hypot(...a)),mulv=(M,a)=>M.map(r=>dot(r,a));
 const SHAPES=['circle','square','triangle','diamond'],PAL=['#34d399','#f472b6','#fb923c','#a78bfa','#2dd4bf','#f87171'];
 const DEF=()=>[{k:'SOZ',shape:'square',col:'#ef4444',on:true},{k:'IZ',shape:'triangle',col:'#a855f7',on:true},{k:'Language',shape:'circle',col:'#8fd0ff',on:true},{k:'Motor',shape:'circle',col:'#ffd43b',on:true}];
-const S={vol:null,pts:[],flip:[1,1,1],rad:true,sel:-1,cur:[0,0,0],hide:new Set(),open:new Set(),ready:false,surf:{},view:'3d',rot:[0,.12],zoom:1,lbl:false,sl:false,slOn:[true,true,true],tkr:false,src:null,zt:{k:1,o:[0,0,0]},za:{k:1,o:[0,0,0]},ao:[0,0,0],
+const S={name:'',vol:null,pts:[],flip:[1,1,1],rad:true,sel:-1,cur:[0,0,0],hide:new Set(),open:new Set(),ready:false,surf:{},view:'3d',rot:[0,.12],zoom:1,lbl:false,sl:false,slOn:[true,true,true],tkr:false,src:null,zt:{k:1,o:[0,0,0]},za:{k:1,o:[0,0,0]},ao:[0,0,0],
  props:DEF()};
 try{const c=JSON.parse(localStorage.getItem('ieegrev.cfg2'));if(c){S.props=c.props;S.rad=c.rad}}catch{}
 const cfg=()=>{try{localStorage.setItem('ieegrev.cfg2',JSON.stringify({props:S.props,rad:S.rad}))}catch{}persist()};
@@ -195,7 +195,7 @@ function check(){const w=[],V=S.vol;if(S.pts.length){const cx=V?cen(V)[0]:0,bad=
  if(V){const o=S.pts.filter(p=>mulv(V.I,sub(p.p,V.t)).some((c,i)=>c<0||c>V.dims[i]-1)).length;if(o)w.push(o+' contact(s) fall outside the T1 volume.')}}
  $('#warn').replaceChildren(...w.map(t=>E('div',{textContent:'⚠ '+t})))}
 const HL=/^__EMPTY(_\d+)?$/; /* SheetJS's name for a column without a header. Empty ones left over from earlier imports are removed */
-function ui(){S.props=S.props.filter(q=>!HL.test(q.k)||S.pts.some(p=>p.v[q.k]!==undefined));$('#rad').checked=S.rad;$('#tkr').checked=S.tkr;document.querySelectorAll('.fl').forEach((c,i)=>c.checked=S.flip[i]<0);renderProps();renderTbl();check();draw();persist()}
+function ui(){S.props=S.props.filter(q=>!HL.test(q.k)||S.pts.some(p=>p.v[q.k]!==undefined));$('#sn').value=S.name;$('#rad').checked=S.rad;$('#tkr').checked=S.tkr;document.querySelectorAll('.fl').forEach((c,i)=>c.checked=S.flip[i]<0);renderProps();renderTbl();check();draw();persist()}
 
 /* ---------- import ---------- */
 function kind(u){if(u[0]==31&&u[1]==139||isMgh(u))return'nii';if(u.length>348&&u[344]==110&&u[345]==43&&u[346]==49)return'nii';
@@ -267,11 +267,11 @@ async function ingest(files){try{$('#msg').replaceChildren();
 const csv=()=>'name,'+S.props.filter(q=>!q.txt).map(q=>q.k).join(',')+'\n'+S.pts.map(p=>p.n+','+S.props.filter(q=>!q.txt).map(q=>p.v[q.k]===undefined?'':p.v[q.k]).join(',')).join('\n');
 /* the T1 that may be saved: never one whose face is still there */
 const svol=()=>S.vol&&S.vol.def&&!S.vol.face?S.vol:null;
-async function pack(){const V=svol();if(!S.pts.length&&!V)throw Error('Nothing to save yet.');const en=fflate.strToU8,F={'manifest.json':en(JSON.stringify({v:2,deface:V?{M:V.def,ver:1}:undefined,flip:S.flip,tkr:S.tkr,src:S.src,rad:S.rad,props:S.props,sel:S.sel,wl:V&&V.wl,hide:[...S.hide],surf:S.surf,text:S.props.filter(q=>q.txt).map(q=>[q.k,S.pts.map(p=>p.v[q.k]||'')]),was:S.pts.some(p=>p.w&&Object.keys(p.w).length)?S.pts.map(p=>p.w||null):undefined})),
+async function pack(){const V=svol();if(!S.pts.length&&!V)throw Error('Nothing to save yet.');const en=fflate.strToU8,F={'manifest.json':en(JSON.stringify({v:2,name:S.name,deface:V?{M:V.def,ver:1}:undefined,flip:S.flip,tkr:S.tkr,src:S.src,rad:S.rad,props:S.props,sel:S.sel,wl:V&&V.wl,hide:[...S.hide],surf:S.surf,text:S.props.filter(q=>q.txt).map(q=>[q.k,S.pts.map(p=>p.v[q.k]||'')]),was:S.pts.some(p=>p.w&&Object.keys(p.w).length)?S.pts.map(p=>p.w||null):undefined})),
  'contacts.csv':en('name,x,y,z\n'+S.pts.map(p=>[p.n,...p.p0].join(',')).join('\n')),'properties.csv':en(csv())};
  if(V)F['t1.nii.gz']=[V.gz||(V.gz=await gzip(V.raw)),{level:0}];return fflate.zipSync(F)}
 async function loadSes(u){await prog('Loading session…');const z=fflate.unzipSync(u),de=fflate.strFromU8,M=JSON.parse(de(z['manifest.json'])),L=de(z['contacts.csv']).trim().split('\n').slice(1),Pr=de(z['properties.csv']).trim().split('\n'),ks=Pr[0].split(',').slice(1);
- S.vol=null;S.mig=false;S.props=M.props;S.flip=M.flip;S.tkr=!!M.tkr;S.src=M.src||null;S.rad=M.rad;
+ S.name=typeof M.name=='string'?M.name:'';S.vol=null;S.mig=false;S.props=M.props;S.flip=M.flip;S.tkr=!!M.tkr;S.src=M.src||null;S.rad=M.rad;
  setPts(L.map((l,k)=>{const[n,x,y,w]=l.split(','),m=n.match(/^(.*?)(\d+)$/),v={};Pr[k+1].split(',').slice(1).forEach((s,j)=>{if(s!=='')v[ks[j]]=+s});return{n,e:m?m[1]:n,i:m?+m[2]:k+1,p0:[+x,+y,+w],p:[0,0,0],v}}));
  for(const[k,L]of M.text||[])L.forEach((s,i)=>{if(s&&S.pts[i])S.pts[i].v[k]=s});
  (M.was||[]).forEach((w,i)=>{if(w&&S.pts[i])S.pts[i].w=w});S.hide=new Set(M.hide||[]);S.surf=M.surf||S.surf;
@@ -284,13 +284,15 @@ const left=()=>S.vol&&S.vol.face?' The T1 was left out, because its face was not
 const idb=()=>new Promise((ok,no)=>{const r=indexedDB.open('ieegrev',1);r.onupgradeneeded=()=>r.result.createObjectStore('s');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
 const kv=async(m,f)=>{const d=await idb();return new Promise((ok,no)=>{const t=d.transaction('s',m),q=f(t.objectStore('s'));t.oncomplete=()=>{d.close();ok(q.result)};t.onerror=()=>no(t.error)})};
 const lsGet=()=>JSON.parse(localStorage.getItem('ieegrev.ses')||'[]');
-function sesList(){$('#ses').replaceChildren(...lsGet().map(s=>E('div',{className:'row'},E('span',{textContent:'Session '+s.id+' ('+s.at+')'+(s.d?'':' – saved before version 2, the face may still be in it: load it once to remove the face, or delete it')}),
+function sesList(){$('#ses').replaceChildren(...lsGet().map(s=>E('div',{className:'row'},E('span',{textContent:'Session '+s.id+(s.name?': '+s.name:'')+' ('+s.at+')'+(s.d?'':' – saved before version 2, the face may still be in it: load it once to remove the face, or delete it')}),
  E('button',{textContent:'Load',onclick:async()=>{try{S.mig=false;await ingest([new Blob([await kv('readonly',o=>o.get(s.id))])]);
   if(!s.d&&S.mig){const u=await pack();await kv('readwrite',o=>o.put(u,s.id));localStorage.setItem('ieegrev.ses',JSON.stringify(lsGet().map(q=>q.id==s.id?{...q,d:1}:q)));sesList();note('The saved browser session was replaced by the defaced one.')}}catch(e){note(e.message,1)}}}),
  E('button',{textContent:'Delete',onclick:async()=>{if(!confirm('Delete this saved session from the browser?'))return;await kv('readwrite',o=>o.delete(s.id));localStorage.setItem('ieegrev.ses',JSON.stringify(lsGet().filter(q=>q.id!=s.id)));sesList()}}))))}
+/* download name: the session name with characters that are not allowed in file names replaced, or the generic name */
+const fname=(end,gen)=>{const n=S.name.trim().replace(/[\s\\/:*?"<>|\x00-\x1f]+/g,'_').replace(/^\.+/,'');return n?n+end:gen};
 function dl(blob,name){const a=E('a',{href:URL.createObjectURL(blob),download:name});a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1e4)}
 const rows=b=>S.pts.map(p=>{const r={Name:p.n,Electrode:p.e,Contact:p.i,X:p.p[0],Y:p.p[1],Z:p.p[2]};S.props.forEach(q=>r[q.k]=b?'':q.txt?p.v[q.k]||'':p.v[q.k]===1?'yes':p.v[q.k]===0?'no':'');return r});
-function xl(b){if(!S.pts.length)return note('Load contacts first.',1);const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(rows(b)),'Contacts');XLSX.writeFile(wb,b?'iEEGrev_unlabeled_coordinates.xlsx':'iEEGrev.xlsx')}
+function xl(b){if(!S.pts.length)return note('Load contacts first.',1);const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(rows(b)),'Contacts');XLSX.writeFile(wb,b?fname('_unlabeled_coordinates.xlsx','iEEGrev_unlabeled_coordinates.xlsx'):fname('.xlsx','iEEGrev.xlsx'))}
 async function guard(f){try{await f()}catch(e){note(e.message,1)}finally{done()}}
 
 /* ---------- events ---------- */
@@ -328,11 +330,12 @@ $('#rl').onclick=()=>rot3(S.rot[0]+Math.PI/6,S.rot[1]);$('#rr').onclick=()=>rot3
 $('#kl').onclick=()=>rot3(S.rot[0],S.rot[1],(S.rot[2]||0)-Math.PI/6);$('#kr').onclick=()=>rot3(S.rot[0],S.rot[1],(S.rot[2]||0)+Math.PI/6);
 $('#tu').onclick=()=>rot3(S.rot[0],S.rot[1]+.26);$('#td').onclick=()=>rot3(S.rot[0],S.rot[1]-.26);
 {const PV={left:[0,0],right:[Math.PI,0],front:[-Math.PI/2,0],back:[Math.PI/2,0],top:[Math.PI/2,Math.PI/2],bottom:[-Math.PI/2,-Math.PI/2]};$('#pv').onchange=e=>{const v=PV[e.target.value];if(v)rot3(v[0],v[1],0);e.target.value=''}}
-$('#bs').onclick=()=>guard(async()=>{await prog('Packing session…');dl(new Blob([await pack()]),'session.ieegrev');if(left())note(left().trim(),1)});
-$('#bb').onclick=()=>guard(async()=>{await prog('Saving in browser…');const u=await pack(),L=lsGet(),id=L.reduce((m,s)=>Math.max(m,s.id),0)+1;await kv('readwrite',o=>o.put(u,id));L.push({id,d:1,at:new Date().toISOString().slice(0,16).replace('T',' ')});localStorage.setItem('ieegrev.ses',JSON.stringify(L));sesList();note('Saved in this browser as Session '+id+'.'+left())});
+$('#sn').oninput=e=>{S.name=e.target.value;persist()};
+$('#bs').onclick=()=>guard(async()=>{await prog('Packing session…');dl(new Blob([await pack()]),fname('.ieegrev','session.ieegrev'));if(left())note(left().trim(),1)});
+$('#bb').onclick=()=>guard(async()=>{await prog('Saving in browser…');const name=S.name.trim(),u=await pack(),L=lsGet(),id=L.reduce((m,s)=>Math.max(m,s.id),0)+1;await kv('readwrite',o=>o.put(u,id));L.push({id,d:1,name,at:new Date().toISOString().slice(0,16).replace('T',' ')});localStorage.setItem('ieegrev.ses',JSON.stringify(L));sesList();note('Saved in this browser as Session '+id+(name?': '+name:'')+'.'+left())});
 $('#bx').onclick=()=>xl(0);$('#bt').onclick=()=>xl(1);
-const unload=()=>{zoom0();S.vol=null;S.tkr=false;S.src=null;S.pts=[];S.sel=-1;S.hide.clear();S.open.clear();$('#msg').replaceChildren()};
-$('#br').onclick=()=>{if(!confirm('Unload the T1 and contacts from this page and remove the automatic working copy kept in this browser? Sessions you saved yourself are not affected.'))return;unload();ui()};
+const unload=()=>{zoom0();S.name='';S.vol=null;S.tkr=false;S.src=null;S.pts=[];S.sel=-1;S.hide.clear();S.open.clear();$('#msg').replaceChildren()};
+$('#br').onclick=()=>{if(!confirm('Unload the T1, contacts and session name from this page and remove the automatic working copy kept in this browser? Sessions you saved yourself are not affected.'))return;unload();ui()};
 $('#bc').onclick=()=>guard(async()=>{if(!confirm('Clear cache? This deletes everything stored in this browser (the working copy, saved sessions, custom properties and display settings) and unloads the page.'))return;
  clearTimeout(pt);await new Promise(r=>{const q=indexedDB.deleteDatabase('ieegrev');q.onsuccess=q.onerror=q.onblocked=r});localStorage.clear();
  S.props=DEF();S.rad=true;S.flip=[1,1,1];document.querySelector('main').style.removeProperty('--aw');unload();sesList();ui();note('Cache cleared.')});

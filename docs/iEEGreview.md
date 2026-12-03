@@ -83,21 +83,22 @@ Every T1 is defaced when you load it, before it is shown or stored.
 
 ## Saving and exporting
 
+- **Session name:** the field at the top of *Session and export*. It is saved with the session and names the downloads: `<name>.ieegrev`, `<name>.xlsx` and `<name>_unlabeled_coordinates.xlsx`, with spaces and characters that are not allowed in file names replaced by `_`. Without a name, the downloads get generic names. Do not enter patient identifiers.
 - **Export .ieegrev file:** one `.ieegrev` file (a zip) with the T1, contacts, properties and display settings. Drop it on the page to restore everything.
-- **Save in browser:** keeps a session in this browser (IndexedDB, defaced T1 only), listed under *Saved browser sessions*.
+- **Save in browser:** keeps a session in this browser (IndexedDB, defaced T1 only), listed under *Saved browser sessions* with its name. Changing the name later does not rename sessions already saved.
 - **Export iEEGrev.xlsx:** one row per contact with all properties. It can be imported again.
-- **Automatic working copy:** your current T1, contacts and ticks are kept in this browser, so refreshing the page restores them. Your property names, shapes, colours and order are kept as well.
-- **Unload data:** removes the T1 and contacts from the page and deletes the automatic working copy. Properties and sessions you saved yourself are kept.
+- **Automatic working copy:** your current T1, contacts, ticks and session name are kept in this browser, so refreshing the page restores them. Your property names, shapes, colours and order are kept as well.
+- **Unload data:** removes the T1, contacts and session name from the page and deletes the automatic working copy. Properties and sessions you saved yourself are kept.
 - **Clear cache:** deletes everything stored in this browser (working copy, saved sessions, custom properties, display settings, panel width), resets the properties to their defaults and unloads the page, after a confirmation.
 
 ## Privacy
 
 - Everything runs in the browser. After the page has loaded, including the defacing files (about 1.6 MB), it makes no network requests. A Content-Security-Policy tag blocks requests to any other site, also from the defacing worker. All libraries are included in `vendor/` (no CDN).
-- File names are never read, shown or stored. Downloads use fixed generic names.
+- Names of the files you load are never read, shown or stored. Downloads use generic names, or the session name if you typed one.
 - T1 header fields that can hold identifiers are cleared on load (data type string, database name, description, auxiliary file, intent name) and header extensions are dropped. MGZ files are converted to a clean NIfTI in memory: only the image and its geometry are kept, and the footer (which can hold command lines and file paths) is dropped. Sessions store this NIfTI.
 - The POM is reduced to contact labels and coordinates. From the Curry spreadsheet, normals and strength are dropped and any extra columns you added are kept.
-- Free text is stored exactly as typed or imported; the page cannot check it for identifiers.
-- Browser storage holds only scrubbed data (apart from free text, see above): the automatic working copy, saved sessions, display settings and panel width.
+- Free text and the session name are stored exactly as typed or imported; the page cannot check them for identifiers.
+- Browser storage holds only scrubbed data (apart from free text and the session name, see above): the automatic working copy, saved sessions, display settings and panel width.
 - The face is removed from the T1 on load (see *Defacing*). Session files, browser-saved sessions and the automatic working copy contain only the defaced T1. They also hold the matrix that matches the T1 to the template, which the contact check needs; it does not describe the face.
 - Files and browser sessions saved with version 1 still contain the face until you open them here (see *Defacing*).
 - The page cannot control your operating system's recent-files list, the file picker's last folder, or browser crash recovery.
