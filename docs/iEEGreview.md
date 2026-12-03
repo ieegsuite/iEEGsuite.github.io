@@ -14,7 +14,7 @@ Review intracranial EEG results per contact on the patient's T1. **For intracran
 
 ## Input files
 
-**T1 (NIfTI or MGZ).** NIfTI-1, little-endian, `.nii` or `.nii.gz`; or FreeSurfer `.mgz` / `.mgh` (first frame only), for example `T1.mgz` or the skull-stripped `brainmask.mgz`. DICOM is not read: convert it first (for example with dcm2niix). Identifying header fields are removed on load (see Privacy).
+**T1 (NIfTI or MGZ).** NIfTI-1, little-endian, `.nii` or `.nii.gz`; or FreeSurfer `.mgz` / `.mgh` (first frame only), for example `T1.mgz` or the skull-stripped `brainmask.mgz`. DICOM is not read: convert it first (for example with dcm2niix). Identifying header fields and the face are removed on load, which takes about 10 to 20 seconds (see *Defacing*).
 
 **Contacts (Curry spreadsheet, recommended).** Export the contacts from Curry as a spreadsheet (`.csv` with the columns `Label`, `x [mm]`, `y [mm]`, `z [mm]`). Only labels and coordinates are read; normals and strength are ignored.
 - Use this rather than the POM alone. Curry normally writes the POM in its PAN frame, which is set by the patient's nasion and preauricular landmarks. The transform to the T1 is different for every patient and is not stored in the POM, so no fixed conversion exists.
@@ -41,11 +41,23 @@ Review intracranial EEG results per contact on the patient's T1. **For intracran
 - *Export unlabeled coordinates xlsx* downloads a table with every contact's name and X, Y, Z and empty property columns, ready to fill in.
 - **The table can also supply the coordinates.** If you load a table with a Name column (or Electrode and Contact columns) and X, Y, Z columns before any contacts are loaded, the contacts are created from it, so one xlsx can hold both coordinates and properties. If contacts are already loaded, only the properties are matched by name.
 
+## Defacing
+
+Every T1 is defaced when you load it, before it is shown or stored.
+
+- **How:** the T1 is matched to the MNI152 head template with niimath, in your browser. The template's face mask is then applied on the T1's own grid: voxels outside the mask are set to the darkest value of the image. All other voxels keep their exact values, and the T1 is not resampled.
+- **What is removed:** the face below the forehead (nose, mouth, most of the eyes), the outer parts of the ears and the lowest part of the scan (neck). **What stays:** the forehead, the rest of the ears and the head shape. Defacing lowers the risk of recognition but does not guarantee anonymity. Look through the T1 planes before you share anything.
+- **Contact check:** the page names contacts that lie in the removed region, or within 5 mm of it. This works in whichever order you load the T1 and the contacts.
+- **If it fails:** when the T1 cannot be matched reliably to the template, it is not loaded and a message says so. Contacts and tables still load.
+- **View only:** *Display* → *Load the next T1 without defacing* skips defacing for one T1, for example after a failed match or when contacts lie in the removed region. A warning stays on the page, and that T1 is never written to session files or browser storage.
+- **Sessions from version 1:** the face is removed when you open one. Copies in this browser are replaced by the defaced one once opened; saved sessions you have not opened yet are marked in the list. Session files on your disk are not changed: export them again and delete the old ones.
+- **Tested on:** three public T1s, plus altered copies of one of them (other data types, 4D, MGZ, a 25 degree tilt, an approximate skull-strip). Not tested on large resections, contrast-enhanced T1s or children.
+
 ## Using the page
 
 **Views** (tabs above the images)
 - *3D electrodes:* drag to rotate, scroll to zoom, click a contact to select it. Depth electrodes are drawn with a shaft line. *Rotate left/right* turns the view by 30 degrees, *Tilt* raises or lowers the viewpoint, *Roll* turns the image around the axis you are looking along (30 degrees per click; Shift+drag does the same), and *Preset view* jumps to the left side, right side, front, back, top or bottom. The letters in the lower-left corner (R, L, A, P, S, I = right, left, anterior, posterior, superior, inferior) show the current orientation; the view starts from the left side.
-- *T1 slices in the 3D view:* tick **T1 slices** (available once a T1 is loaded) to show axial, coronal and sagittal slices together with the electrodes. Each slice has a show/hide box and a slider; the position is in the T1's millimetre coordinates. Contacts and shafts behind a visible slice are faded but can still be clicked; contacts within 1.5 mm of a slice count as on it. The slices share their position with the *T1 planes* crosshair, so selecting a contact moves the slices through it. Dark air around the head is transparent so it does not cover the other slices (this follows the *T1 window* setting). Switching the slices on changes the zoom to fit the T1. The slices show the face, as the T1 planes do (see Privacy).
+- *T1 slices in the 3D view:* tick **T1 slices** (available once a T1 is loaded) to show axial, coronal and sagittal slices together with the electrodes. Each slice has a show/hide box and a slider; the position is in the T1's millimetre coordinates. Contacts and shafts behind a visible slice are faded but can still be clicked; contacts within 1.5 mm of a slice count as on it. The slices share their position with the *T1 planes* crosshair, so selecting a contact moves the slices through it. Dark air around the head is transparent so it does not cover the other slices (this follows the *T1 window* setting). Switching the slices on changes the zoom to fit the T1. The slices show the defaced T1, as the T1 planes do.
 - *T1 planes:* axial, coronal and sagittal slices. Click to move the crosshair, scroll to change slice. Contacts near the slice are drawn fully, nearby ones faintly. Display is radiological (R on the left) by default; this can be changed under *Display*.
 - *Along electrode:* for the selected depth electrode, two slices that contain the electrode axis and one slice across it at the selected contact. Use *Previous/Next contact* to walk along the electrode. The axis is a straight-line fit through the contacts; the deviation is shown.
 
@@ -67,7 +79,7 @@ Review intracranial EEG results per contact on the patient's T1. **For intracran
 ## Saving and exporting
 
 - **Export .ieegrev file:** one `.ieegrev` file (a zip) with the T1, contacts, properties and display settings. Drop it on the page to restore everything.
-- **Save in browser:** keeps a session in this browser (IndexedDB), listed under *Saved browser sessions*.
+- **Save in browser:** keeps a session in this browser (IndexedDB, defaced T1 only), listed under *Saved browser sessions*.
 - **Export iEEGrev.xlsx:** one row per contact with all properties. It can be imported again.
 - **Automatic working copy:** your current T1, contacts and ticks are kept in this browser, so refreshing the page restores them. Your property names, shapes, colours and order are kept as well.
 - **Unload data:** removes the T1 and contacts from the page and deletes the automatic working copy. Properties and sessions you saved yourself are kept.
@@ -75,17 +87,18 @@ Review intracranial EEG results per contact on the patient's T1. **For intracran
 
 ## Privacy
 
-- Everything runs in the browser. After the page loads it makes no network requests; a Content-Security-Policy tag enforces this, and the two libraries are included in `vendor/` (no CDN).
+- Everything runs in the browser. After the page has loaded, including the defacing files (about 1.6 MB), it makes no network requests. A Content-Security-Policy tag blocks requests to any other site, also from the defacing worker. All libraries are included in `vendor/` (no CDN).
 - File names are never read, shown or stored. Downloads use fixed generic names.
 - T1 header fields that can hold identifiers are cleared on load (data type string, database name, description, auxiliary file, intent name) and header extensions are dropped. MGZ files are converted to a clean NIfTI in memory: only the image and its geometry are kept, and the footer (which can hold command lines and file paths) is dropped. Sessions store this NIfTI.
 - The POM and the Curry spreadsheet are reduced to contact labels and coordinates.
 - Browser storage holds only scrubbed data: the automatic working copy, saved sessions, display settings and panel width.
-- **Version 1 does not remove the face from the T1 image.** Session files, browser-saved sessions and the automatic working copy therefore still contain a recognisable face. Do not share them as de-identified. Defacing is planned for version 2.
+- The face is removed from the T1 on load (see *Defacing*). Session files, browser-saved sessions and the automatic working copy contain only the defaced T1. They also hold the matrix that matches the T1 to the template, which the contact check needs; it does not describe the face.
+- Files and browser sessions saved with version 1 still contain the face until you open them here (see *Defacing*).
 - The page cannot control your operating system's recent-files list, the file picker's last folder, or browser crash recovery.
 
 ## Known limitations
 
-- Face still visible in the T1 (see above).
+- Defacing is not a guarantee of anonymity, and it can fail on unusual anatomy or scans (see *Defacing*).
 - NIfTI-1 little-endian and FreeSurfer MGZ/MGH only; no DICOM.
 - The page cannot verify that contact coordinates are in T1 space beyond the warnings above. POM coordinates usually are not: load the Curry spreadsheet.
 - Drag-and-drop reordering and resizing may not work on touch screens.
@@ -94,10 +107,10 @@ Review intracranial EEG results per contact on the patient's T1. **For intracran
 
 ## Planned
 
-- **v2:** automatic defacing of the T1 in the browser.
 - **v3:** 3D view with a brain surface, from a FreeSurfer surface or generated in the browser.
 
 ## Third-party code
 
+- niimath (BSD-2-Clause and Apache-2.0) for matching the T1 to the template; the MNI152 template and face mask come from niivue/deface (BSD-2-Clause). Sources and versions are in `public/ieegreview/vendor/niimath/README.txt`.
 - fflate (MIT) for zip files.
 - SheetJS Community Edition 0.18.5 (Apache-2.0) for xlsx and csv. Licenses are in `public/ieegreview/vendor/`.

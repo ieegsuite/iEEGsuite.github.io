@@ -7,7 +7,7 @@ const S={vol:null,pts:[],flip:[1,1,1],rad:true,sel:-1,cur:[0,0,0],hide:new Set()
  props:DEF()};
 try{const c=JSON.parse(localStorage.getItem('ieegrev.cfg2'));if(c){S.props=c.props;S.rad=c.rad}}catch{}
 const cfg=()=>{try{localStorage.setItem('ieegrev.cfg2',JSON.stringify({props:S.props,rad:S.rad}))}catch{}persist()};
-let pt;const persist=()=>{if(!S.ready)return;clearTimeout(pt);pt=setTimeout(async()=>{try{if(!S.pts.length&&!S.vol)await kv('readwrite',o=>o.delete('current'));else{const u=await pack();await kv('readwrite',o=>o.put(u,'current'))}}catch{}},800)};
+let pt;const persist=()=>{if(!S.ready)return;clearTimeout(pt);pt=setTimeout(async()=>{try{if(!S.pts.length&&!svol())await kv('readwrite',o=>o.delete('current'));else{const u=await pack();await kv('readwrite',o=>o.put(u,'current'))}}catch{}},800)};
 const tick=()=>new Promise(r=>setTimeout(r,0));
 async function prog(m,p){$('#load').hidden=false;$('#pm').textContent=m;const g=$('#pg');p==null?g.removeAttribute('value'):g.value=p;await tick()}
 const done=()=>{$('#load').hidden=true};
@@ -25,9 +25,9 @@ function parseNii(u){
  const T={2:[Uint8Array,1],4:[Int16Array,2],8:[Int32Array,4],16:[Float32Array,4],64:[Float64Array,8],512:[Uint16Array,2]}[g(70)];
  if(!T)throw Error('Unsupported NIfTI data type.');
  const raw=u.slice(off,off+n*T[1]);if(raw.length<n*T[1])throw Error('Truncated NIfTI file.');
- const data=new T[0](raw.buffer),hdr=u.slice(0,348);
- hdr.fill(0,4,32);hdr.fill(0,148,252);hdr.fill(0,328,344);new DataView(hdr.buffer).setFloat32(108,352,true); /* db_name, descrip, aux_file, intent_name cleared; extensions dropped */
- const clean=new Uint8Array(352+raw.length);clean.set(hdr);clean.set(raw,352);
+ const hdr=u.slice(0,348);
+ hdr.fill(0,4,32);hdr.fill(0,148,252);hdr.fill(0,328,344);const hw=new DataView(hdr.buffer);hw.setFloat32(108,352,true);if(g(40)>3){hw.setInt16(40,3,true);for(const o of[48,50,52,54])hw.setInt16(o,1,true)} /* only the first frame is kept; db_name, descrip, aux_file, intent_name cleared; extensions dropped */
+ const clean=new Uint8Array(352+raw.length);clean.set(hdr);clean.set(raw,352);const data=new T[0](clean.buffer,352,n); /* a view into the saved copy, so defacing changes both */
  let A;
  if(g(254)>0)A=[280,296,312].map(o=>[0,4,8,12].map(k=>f(o+k)));
  else if(g(252)>0){const b=f(256),c=f(260),d=f(264),a=Math.sqrt(Math.max(0,1-b*b-c*c-d*d)),q=f(76)<0?-1:1,sx=f(80),sy=f(84),sz=f(88)*q;
@@ -176,6 +176,10 @@ function check(){const w=[],V=S.vol;if(S.pts.length){const cx=V?cen(V)[0]:0,bad=
  if(S.src=='pom')w.push('These contacts come from a .pom, which Curry normally writes in its own head frame (PAN), not in T1 space, so they can sit too high and tilted. Also load the spreadsheet (.csv) of the same contacts exported from Curry: it replaces the coordinates and keeps your properties.');
  if(S.tkr&&!V)w.push('Contacts are set to FreeSurfer surface coordinates (tkrRAS), but no T1 is loaded, so they are not converted yet.');
  if(S.tkr&&V&&!conformed(V))w.push('The tkrRAS conversion needs the FreeSurfer-conformed volume (T1.mgz, orig.mgz or brainmask.mgz). The loaded T1 does not look like one, so contacts may be misplaced.');
+ if(V&&V.face)w.push('This T1 was loaded without defacing: the face is visible. It is for viewing only and is left out of session files and browser storage. Do not share screenshots.');
+ if(V&&V.def){const N=S.pts.map(p=>[p.n,defNear(V.def,p.p)]),L=k=>N.filter(q=>q[1]==k).map(q=>q[0]),a=L(2),b=L(1);
+  if(a.length)w.push(a.length+' contact(s) lie in the region removed by defacing, so the T1 is blank there: '+a.join(', ')+'. Check the coordinates. To see the T1 there, use "Load the next T1 without defacing" under Display.');
+  if(b.length)w.push(b.length+' contact(s) lie within '+DEF_NEAR+' mm of the region removed by defacing: '+b.join(', ')+'. Check that no brain was removed there.')}
  if(V){const o=S.pts.filter(p=>mulv(V.I,sub(p.p,V.t)).some((c,i)=>c<0||c>V.dims[i]-1)).length;if(o)w.push(o+' contact(s) fall outside the T1 volume.')}}
  $('#warn').replaceChildren(...w.map(t=>E('div',{textContent:'⚠ '+t})))}
 function ui(){$('#rad').checked=S.rad;$('#tkr').checked=S.tkr;document.querySelectorAll('.fl').forEach((c,i)=>c.checked=S.flip[i]<0);renderProps();renderTbl();check();draw();persist()}
@@ -215,9 +219,13 @@ function impTbl(buf){
   for(const c of cols){const q=S.props.find(q=>q.k.toLowerCase()==c.trim().toLowerCase());if(!q||c===nm0)continue;const s=String(r[c]).trim().toLowerCase();p.v[q.k]=/^(y|yes|1|true)$/.test(s)?1:/^(n|no|0|false)$/.test(s)?0:undefined;if(p.w)delete p.w[q.k]}}
  cfg();note('Property table: '+hit.size+' contacts matched; '+(S.pts.length-hit.size)+' contacts without a row.');
  if(un.length)note(un.length+' table rows matched no contact: '+un.slice(0,12).join(', ')+(un.length>12?', …':''),1)}
+/* fail closed: a T1 whose face could not be removed is not shown or stored. The other files still load */
+async function noFace(V){try{await deface(V);return true}catch(e){S.vol=null;note('The T1 was not loaded, because its face could not be removed: '+e.message+'. To view it anyway, tick "Load the next T1 without defacing" under Display and load the T1 file again.',1);return false}}
 async function ingest(files){try{$('#msg').replaceChildren();
  for(const f of files){await prog('Reading file…');const b=new Uint8Array(await f.arrayBuffer()),k=kind(b);
-  if(k=='nii'){await prog('Removing identifying header fields…');const r=b[0]==31&&b[1]==139?await gunzip(b):b;setVol(parseNii(isMgh(r)?mgh2nii(r):r));note('T1 loaded. Header scrubbed.')}
+  if(k=='nii'){await prog('Removing identifying header fields…');const r=b[0]==31&&b[1]==139?await gunzip(b):b,V=parseNii(isMgh(r)?mgh2nii(r):r);
+   if($('#raw').checked){$('#raw').checked=false;V.face=true;setVol(V);note('T1 loaded for viewing only. Header scrubbed, face NOT removed.',1)}
+   else if(await noFace(V)){setVol(V);note('T1 loaded. Header scrubbed and face removed. Check the T1 planes before sharing anything.')}}
   else if(k=='ses')await loadSes(b);
   else if(k=='pom'&&S.src=='curry'&&S.pts.length)note('The .pom was ignored: the contacts already have coordinates from a Curry spreadsheet. For another patient, use Unload data first.');
   else if(k=='pom'){await prog('Reading contacts…');const P=parsePom(new TextDecoder().decode(b));S.src='pom';setPts(P);note(S.pts.length+' contacts on '+eles().length+' electrodes.')}
@@ -226,20 +234,27 @@ async function ingest(files){try{$('#msg').replaceChildren();
 
 /* ---------- session, export, cache ---------- */
 const csv=()=>'name,'+S.props.map(q=>q.k).join(',')+'\n'+S.pts.map(p=>p.n+','+S.props.map(q=>p.v[q.k]===undefined?'':p.v[q.k]).join(',')).join('\n');
-async function pack(){if(!S.pts.length&&!S.vol)throw Error('Nothing to save yet.');const en=fflate.strToU8,F={'manifest.json':en(JSON.stringify({v:1,flip:S.flip,tkr:S.tkr,src:S.src,rad:S.rad,props:S.props,sel:S.sel,wl:S.vol&&S.vol.wl,hide:[...S.hide],surf:S.surf,was:S.pts.some(p=>p.w&&Object.keys(p.w).length)?S.pts.map(p=>p.w||null):undefined})),
+/* the T1 that may be saved: never one whose face is still there */
+const svol=()=>S.vol&&S.vol.def&&!S.vol.face?S.vol:null;
+async function pack(){const V=svol();if(!S.pts.length&&!V)throw Error('Nothing to save yet.');const en=fflate.strToU8,F={'manifest.json':en(JSON.stringify({v:2,deface:V?{M:V.def,ver:1}:undefined,flip:S.flip,tkr:S.tkr,src:S.src,rad:S.rad,props:S.props,sel:S.sel,wl:V&&V.wl,hide:[...S.hide],surf:S.surf,was:S.pts.some(p=>p.w&&Object.keys(p.w).length)?S.pts.map(p=>p.w||null):undefined})),
  'contacts.csv':en('name,x,y,z\n'+S.pts.map(p=>[p.n,...p.p0].join(',')).join('\n')),'properties.csv':en(csv())};
- if(S.vol)F['t1.nii.gz']=[S.vol.gz||(S.vol.gz=await gzip(S.vol.raw)),{level:0}];return fflate.zipSync(F)}
+ if(V)F['t1.nii.gz']=[V.gz||(V.gz=await gzip(V.raw)),{level:0}];return fflate.zipSync(F)}
 async function loadSes(u){await prog('Loading session…');const z=fflate.unzipSync(u),de=fflate.strFromU8,M=JSON.parse(de(z['manifest.json'])),L=de(z['contacts.csv']).trim().split('\n').slice(1),Pr=de(z['properties.csv']).trim().split('\n'),ks=Pr[0].split(',').slice(1);
- S.props=M.props;S.flip=M.flip;S.tkr=!!M.tkr;S.src=M.src||null;S.rad=M.rad;
+ S.vol=null;S.mig=false;S.props=M.props;S.flip=M.flip;S.tkr=!!M.tkr;S.src=M.src||null;S.rad=M.rad;
  setPts(L.map((l,k)=>{const[n,x,y,w]=l.split(','),m=n.match(/^(.*?)(\d+)$/),v={};Pr[k+1].split(',').slice(1).forEach((s,j)=>{if(s!=='')v[ks[j]]=+s});return{n,e:m?m[1]:n,i:m?+m[2]:k+1,p0:[+x,+y,+w],p:[0,0,0],v}}));
  (M.was||[]).forEach((w,i)=>{if(w&&S.pts[i])S.pts[i].w=w});S.hide=new Set(M.hide||[]);S.surf=M.surf||S.surf;
- if(z['t1.nii.gz']){await prog('Loading T1…');const V=parseNii(await gunzip(z['t1.nii.gz']));V.gz=z['t1.nii.gz'];if(M.wl)V.wl=M.wl;setVol(V)}
+ if(z['t1.nii.gz']){await prog('Loading T1…');const V=parseNii(await gunzip(z['t1.nii.gz']));if(M.wl)V.wl=M.wl;
+  if(M.deface){V.def=M.deface.M;V.gz=z['t1.nii.gz'];await defTpl().catch(()=>note('The defacing template could not be loaded, so contacts are not checked against the removed region.',1));setVol(V)}
+  else if(await noFace(V)){setVol(V);S.mig=true;note('This session was saved before version 2 with the face in the T1. The face has now been removed here. A session file on your disk is unchanged: export it again and delete the old one.')}}
+ else S.mig=!(M.v>=2);
  S.sel=M.sel??-1;if(S.pts[S.sel])S.cur=[...S.pts[S.sel].p];else S.sel=-1;note('Session loaded.')}
+const left=()=>S.vol&&S.vol.face?' The T1 was left out, because its face was not removed.':'';
 const idb=()=>new Promise((ok,no)=>{const r=indexedDB.open('ieegrev',1);r.onupgradeneeded=()=>r.result.createObjectStore('s');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
 const kv=async(m,f)=>{const d=await idb();return new Promise((ok,no)=>{const t=d.transaction('s',m),q=f(t.objectStore('s'));t.oncomplete=()=>{d.close();ok(q.result)};t.onerror=()=>no(t.error)})};
 const lsGet=()=>JSON.parse(localStorage.getItem('ieegrev.ses')||'[]');
-function sesList(){$('#ses').replaceChildren(...lsGet().map(s=>E('div',{className:'row'},E('span',{textContent:'Session '+s.id+' ('+s.at+')'}),
- E('button',{textContent:'Load',onclick:async()=>{try{await ingest([new Blob([await kv('readonly',o=>o.get(s.id))])])}catch(e){note(e.message,1)}}}),
+function sesList(){$('#ses').replaceChildren(...lsGet().map(s=>E('div',{className:'row'},E('span',{textContent:'Session '+s.id+' ('+s.at+')'+(s.d?'':' – saved before version 2, the face may still be in it: load it once to remove the face, or delete it')}),
+ E('button',{textContent:'Load',onclick:async()=>{try{S.mig=false;await ingest([new Blob([await kv('readonly',o=>o.get(s.id))])]);
+  if(!s.d&&S.mig){const u=await pack();await kv('readwrite',o=>o.put(u,s.id));localStorage.setItem('ieegrev.ses',JSON.stringify(lsGet().map(q=>q.id==s.id?{...q,d:1}:q)));sesList();note('The saved browser session was replaced by the defaced one.')}}catch(e){note(e.message,1)}}}),
  E('button',{textContent:'Delete',onclick:async()=>{if(!confirm('Delete this saved session from the browser?'))return;await kv('readwrite',o=>o.delete(s.id));localStorage.setItem('ieegrev.ses',JSON.stringify(lsGet().filter(q=>q.id!=s.id)));sesList()}}))))}
 function dl(blob,name){const a=E('a',{href:URL.createObjectURL(blob),download:name});a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1e4)}
 const rows=b=>S.pts.map(p=>{const r={Name:p.n,Electrode:p.e,Contact:p.i,X:p.p[0],Y:p.p[1],Z:p.p[2]};S.props.forEach(q=>r[q.k]=b?'':p.v[q.k]===1?'yes':p.v[q.k]===0?'no':'');return r});
@@ -275,8 +290,8 @@ $('#rl').onclick=()=>rot3(S.rot[0]+Math.PI/6,S.rot[1]);$('#rr').onclick=()=>rot3
 $('#kl').onclick=()=>rot3(S.rot[0],S.rot[1],(S.rot[2]||0)-Math.PI/6);$('#kr').onclick=()=>rot3(S.rot[0],S.rot[1],(S.rot[2]||0)+Math.PI/6);
 $('#tu').onclick=()=>rot3(S.rot[0],S.rot[1]+.26);$('#td').onclick=()=>rot3(S.rot[0],S.rot[1]-.26);
 {const PV={left:[0,0],right:[Math.PI,0],front:[-Math.PI/2,0],back:[Math.PI/2,0],top:[Math.PI/2,Math.PI/2],bottom:[-Math.PI/2,-Math.PI/2]};$('#pv').onchange=e=>{const v=PV[e.target.value];if(v)rot3(v[0],v[1],0);e.target.value=''}}
-$('#bs').onclick=()=>guard(async()=>{await prog('Packing session…');dl(new Blob([await pack()]),'session.ieegrev')});
-$('#bb').onclick=()=>guard(async()=>{await prog('Saving in browser…');const u=await pack(),L=lsGet(),id=L.reduce((m,s)=>Math.max(m,s.id),0)+1;await kv('readwrite',o=>o.put(u,id));L.push({id,at:new Date().toISOString().slice(0,16).replace('T',' ')});localStorage.setItem('ieegrev.ses',JSON.stringify(L));sesList();note('Saved in this browser as Session '+id+'.')});
+$('#bs').onclick=()=>guard(async()=>{await prog('Packing session…');dl(new Blob([await pack()]),'session.ieegrev');if(left())note(left().trim(),1)});
+$('#bb').onclick=()=>guard(async()=>{await prog('Saving in browser…');const u=await pack(),L=lsGet(),id=L.reduce((m,s)=>Math.max(m,s.id),0)+1;await kv('readwrite',o=>o.put(u,id));L.push({id,d:1,at:new Date().toISOString().slice(0,16).replace('T',' ')});localStorage.setItem('ieegrev.ses',JSON.stringify(L));sesList();note('Saved in this browser as Session '+id+'.'+left())});
 $('#bx').onclick=()=>xl(0);$('#bt').onclick=()=>xl(1);
 const unload=()=>{S.vol=null;S.tkr=false;S.src=null;S.pts=[];S.sel=-1;S.hide.clear();S.open.clear();$('#msg').replaceChildren()};
 $('#br').onclick=()=>{if(!confirm('Unload the T1 and contacts from this page and remove the automatic working copy kept in this browser? Sessions you saved yourself are not affected.'))return;unload();ui()};
@@ -286,4 +301,4 @@ $('#bc').onclick=()=>guard(async()=>{if(!confirm('Clear cache? This deletes ever
 {const r=$('#rs'),M=document.querySelector('main');let d=0,w=0;try{const w0=localStorage.getItem('ieegrev.aw');if(w0)M.style.setProperty('--aw',w0+'px')}catch{}
  r.onpointerdown=e=>{d=1;r.setPointerCapture(e.pointerId)};r.onpointermove=e=>{if(d){w=Math.round(Math.max(280,Math.min(innerWidth-360,innerWidth-e.clientX-16)));M.style.setProperty('--aw',w+'px')}};r.onpointerup=()=>{d=0;if(w)try{localStorage.setItem('ieegrev.aw',w)}catch{}}}
 sesList();ui();
-(async()=>{try{const u=await kv('readonly',o=>o.get('current'));if(u){await ingest([new Blob([u])]);$('#msg').replaceChildren();note('Restored your last working session from this browser.')}}catch{}S.ready=true;done()})();
+(async()=>{try{const u=await kv('readonly',o=>o.get('current'));if(u){await ingest([new Blob([u])]);const keep=[...$('#msg').children].filter(e=>e.className=='bad'||S.mig);$('#msg').replaceChildren(...keep);note('Restored your last working session from this browser.')}}catch{}S.ready=true;done();persist()})();

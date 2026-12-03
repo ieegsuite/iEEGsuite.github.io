@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>iEEGreview</title>
 <link rel="icon" type="image/svg+xml" href="../favicon.svg">
@@ -9,7 +9,7 @@
 <body>
 <div id="top">
 <div id="tl"><div class="dir"><a href="../">iEEGsuite</a> <span>/</span> <b>iEEGreview</b></div>
-<div id="banner">For intracranial EEG planning and review. Not intended to replace physician assessment or not approved for clinical use. Everything stays on this computer. The T1 header is scrubbed automatically, but the image still shows the face until defacing is added (v2): do not share screenshots or session files as de-identified. Your current T1 and contacts are kept in this browser so a refresh restores them: use Unload data when you finish on a shared computer.</div></div>
+<div id="banner">For intracranial EEG planning and review. Not intended to replace physician assessment or not approved for clinical use. Everything stays on this computer. The T1 header is scrubbed and the face is removed automatically when the T1 is loaded. Defacing lowers the risk of recognition but does not guarantee anonymity (parts of the ears and the head shape can remain): check the T1 planes before you share screenshots or session files. Your current T1 and contacts are kept in this browser so a refresh restores them: use Unload data when you finish on a shared computer.</div></div>
 <label id="drop">Drop the T1 (.nii, .nii.gz, .mgz), contacts (Curry spreadsheet .csv, or .pom), table (.xlsx, .csv; with X, Y, Z columns it also gives the coordinates) or a session (.ieegrev) here, or click to choose<input type="file" id="fi" multiple hidden></label>
 <div id="exp"><h3>Session and export</h3>
 <div class="row"><button id="bs">Export .ieegrev file</button><button id="bx">Export iEEGrev.xlsx</button></div>
@@ -38,6 +38,7 @@
 <div class="row"><label title="Converts the contacts to the T1's scanner RAS. Needs the FreeSurfer-conformed T1 (T1.mgz, orig.mgz or brainmask.mgz)"><input type="checkbox" id="tkr"> Contacts are in FreeSurfer surface coordinates (tkrRAS)</label></div>
 <div class="row"><label><input type="checkbox" id="rad"> Radiological (R on left)</label></div>
 <div class="row"><label><input type="checkbox" id="lbl"> Electrode names in 3D</label></div>
+<div class="row"><label title="For viewing only. This T1 is never written to session files or browser storage"><input type="checkbox" id="raw"> Load the next T1 without defacing (view only, not saved)</label></div>
 <div class="row">T1 window <input type="range" id="lo" aria-label="Window low"><input type="range" id="hi" aria-label="Window high"></div></details>
 <details><summary>Properties and legend</summary><div id="props"></div>
 <div class="row"><input id="np" placeholder="New property name" maxlength="30"><button id="ap">Add property</button></div></details>
@@ -47,5 +48,6 @@
 </main>
 <script src="vendor/fflate.js"></script>
 <script src="vendor/xlsx.full.min.js"></script>
+<script src="deface.js"></script>
 <script src="app.js"></script>
 </body></html>

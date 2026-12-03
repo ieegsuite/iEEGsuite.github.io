@@ -12,7 +12,7 @@ Visualization tools to plan and review human intracranial EEG. Live at https://i
 The welcome page has one section per tool: start new, restore or discard the previous session, or import a saved file. iEEGmap began as sEEGmap (https://seegmap.github.io), which stays online as the original version. iEEGmap still opens old `.seegmap` and `.seegplan` files.
 
 ## Privacy
-Everything runs in your browser; plans, T1 images and results are never uploaded. Sessions are kept in this browser (IndexedDB) until you discard them or clear the site data. Fonts and libraries are bundled, so the pages make no third-party requests. iEEGreview scrubs identifying T1 header fields and file names on load; see its guide for limits (the face is not yet removed from the T1).
+Everything runs in your browser; plans, T1 images and results are never uploaded. Sessions are kept in this browser (IndexedDB) until you discard them or clear the site data. Fonts and libraries are bundled, so the pages make no third-party requests. iEEGreview scrubs identifying T1 header fields and file names and removes the face from the T1 on load; see its guide for limits (defacing is not a guarantee of anonymity).
 
 ## Repository layout
 ```
