@@ -53,7 +53,7 @@ Review intracranial EEG results per contact on the patient's T1. **For intracran
 - Each electrode is a row. Click the triangle to open it and see its contacts; *Open all / Close all* does this for every electrode.
 - *Depth / Subdural:* chosen automatically from how straight the contacts are. Change it if the guess is wrong. Subdural electrodes have no shaft line and no *Along electrode* view.
 - *Show in views:* hides or shows that electrode in all views.
-- Tick a property box to mark it present for a contact.
+- Tick a property box to mark it present for a contact. Unticking undoes the tick: the contact goes back to blank, or to "no" if a table had said "no". An unticked box therefore means blank or "no"; "no" comes only from an imported table.
 - Click a contact row to select it.
 - Drag the thin bar between the images and the table to change the table width.
 
