@@ -35,7 +35,7 @@ progress{width:100%;margin:.6rem 0}
 .wrap{max-width:880px;margin:0 auto;padding:0 1rem 2rem;color:var(--m)}
 #top{display:grid;grid-template-columns:1fr 1.1fr 1fr;gap:1rem;padding:.8rem 1rem;align-items:stretch;border-bottom:1px solid var(--b);background:var(--p)}
 @media(max-width:900px){#top{grid-template-columns:1fr}}
-#tl{display:flex;flex-direction:column;gap:.5rem}.dir{font-size:15px}
+#tl{display:flex;flex-direction:column;gap:.5rem}.dir{font-size:15px;display:flex;align-items:center;gap:7px}.dir a{display:flex;align-items:center;gap:9px;text-decoration:none}
 #top #banner{border-radius:8px}
 #top #drop{display:grid;place-items:center;margin:0}
 #exp h3{margin-bottom:.2rem}#sn{flex:1;min-width:0;max-width:24rem}

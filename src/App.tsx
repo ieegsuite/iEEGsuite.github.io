@@ -40,10 +40,14 @@ export default function App() {
             zIndex: 20,
           }}
         >
-          <a href={import.meta.env.BASE_URL} title="iEEGsuite home" style={{ display: "flex", alignItems: "center", gap: 9, textDecoration: "none", color: "var(--ink)" }}>
-            <Mark size={22} />
-            <span style={{ fontWeight: 700, fontSize: 15, letterSpacing: "-0.01em" }}>iEEGmap</span>
-          </a>
+          <div style={{ display: "flex", alignItems: "center", gap: 7, fontSize: 15 }}>
+            <a href={import.meta.env.BASE_URL} title="iEEGsuite home" style={{ display: "flex", alignItems: "center", gap: 9, textDecoration: "none", color: "var(--accent)", fontWeight: 500 }}>
+              <Mark size={22} />
+              <span>iEEGsuite</span>
+            </a>
+            <span style={{ color: "var(--muted)" }}>/</span>
+            <span style={{ fontWeight: 700, letterSpacing: "-0.01em", color: "var(--ink)" }}>iEEGmap</span>
+          </div>
           <nav style={{ display: "flex", gap: 4, alignItems: "center" }}>
             <NavTab to="/planner">Planner</NavTab>
             <NavTab to="/settings">Settings</NavTab>
