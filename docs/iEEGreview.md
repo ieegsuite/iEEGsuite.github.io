@@ -66,7 +66,7 @@ Every T1 is defaced when you load it, before it is shown or stored.
 - *Zoom in both slice views:* up to 12 times, around the pointer. The three slices of a view zoom together, and selecting a contact centres the zoomed view on it. *T1 planes* zooms out to the whole image; *Along electrode* starts close to the electrode and also zooms out to the whole head (5 times wider).
 
 **Electrode table (right side)**
-- Each electrode is a row. Click the triangle to open it and see its contacts; *Open all / Close all* does this for every electrode.
+- Each electrode is a row. Click the triangle to open it and see its contacts; *Show all contacts / Collapse all electrodes* does this for every electrode.
 - *Depth / Subdural:* chosen automatically from how straight the contacts are. Change it if the guess is wrong. Subdural electrodes have no shaft line and no *Along electrode* view.
 - *Show in views:* hides or shows that electrode in all views.
 - Tick a property box to mark it present for a contact. Unticking undoes the tick: the contact goes back to blank, or to "no" if a table had said "no". An unticked box therefore means blank or "no"; "no" comes only from an imported table.
@@ -76,9 +76,9 @@ Every T1 is defaced when you load it, before it is shown or stored.
 **Properties and legend** (drop-down above the table)
 - Click a name to rename it (in the legend or in the table header). Drag the ⠿ handle to reorder.
 - Untick a property to hide its column and its marker.
-- Every property has a shape and a colour, and both can be changed. Defaults: SOZ red square, IZ purple triangle, Language light-blue circle, Motor yellow circle.
-- A contact is drawn with the shape of its first property whose shape is not a circle (a second such property shows as a small badge), and filled with the colours of all its properties; two or more colours are split. Contacts with no data are drawn smaller.
-- *Add property* creates a new column of tick boxes. Choose its shape and colour with the two boxes.
+- Every tick-box property is marked by its **shape** or by its **size** (choose with the *Shape / Size* menu), and by its colour. Shapes: circle, square, triangle, diamond. Sizes: large (1.5 times) or small (0.7 times). Defaults: SOZ red square, IZ purple triangle, Language light-blue circle, Motor yellow circle.
+- A contact is drawn with the shape of its first shape property that is not a circle (a second such property shows as a small badge) and the size of its first size property, and filled with the colours of all its properties; two or more colours are split. All contacts have the same base size: contacts with no data are grey, not smaller.
+- *Add property* creates a new column of tick boxes, marked by shape at first. Choose shape or size and the colour in the legend.
 - *Add text column* creates a free-text column, for example for location names. Clicking into a cell also selects that contact, and Enter goes to the next open row. Text columns have no marker in the images. They can be renamed, reordered, hidden and removed like properties, and are kept in sessions and in the xlsx export.
 
 ## Saving and exporting
@@ -87,6 +87,12 @@ Every T1 is defaced when you load it, before it is shown or stored.
 - **Export .ieegrev file:** one `.ieegrev` file (a zip) with the T1, contacts, properties and display settings. Drop it on the page to restore everything.
 - **Save in browser:** keeps a session in this browser (IndexedDB, defaced T1 only), listed under *Saved browser sessions* with its name. Changing the name later does not rename sessions already saved.
 - **Export iEEGrev.xlsx:** one row per contact with all properties. It can be imported again.
+- **Export T1 planes PowerPoint:** a 16:9 deck (`<session name>_T1.pptx`, or `iEEGrev_T1.pptx`) of all electrodes, including hidden ones. Needs a T1 and contacts. It can take a minute and some tens of MB for many contacts.
+  - *Legend:* the marker of every shown tick-box property, and grey for none. Text columns are left out.
+  - *One slide per electrode:* the deepest contact (lowest number) on the left, the most superficial (highest number) on the right. Each is a 2×2 grid: axial, coronal and sagittal close-ups centred on the contact, and a 3D view from above at 45 degrees, from the left for a left-hemisphere electrode and from the right for a right one (side from the electrode's position relative to the T1 centre).
+  - *One slide per contact:* the same 2×2 grid, with the contact's property values beside it.
+  - *One slide per depth electrode:* the three *Along electrode* pictures, with the cross-section at the deepest contact.
+  - The close-ups use the current *T1 planes* zoom (a 60 mm frame if it is not zoomed in), window and orientation. The *Along electrode* pictures use that view's zoom; the 3D views use the current 3D zoom, T1 slices and name settings. Your view and selection are put back afterwards.
 - **Automatic working copy:** your current T1, contacts, ticks and session name are kept in this browser, so refreshing the page restores them. Your property names, shapes, colours and order are kept as well.
 - **Unload data:** removes the T1, contacts and session name from the page and deletes the automatic working copy. Properties and sessions you saved yourself are kept.
 - **Clear cache:** deletes everything stored in this browser (working copy, saved sessions, custom properties, display settings, panel width), resets the properties to their defaults and unloads the page, after a confirmation.
@@ -120,4 +126,5 @@ Every T1 is defaced when you load it, before it is shown or stored.
 
 - niimath (BSD-2-Clause and Apache-2.0) for matching the T1 to the template; the MNI152 template and face mask come from niivue/deface (BSD-2-Clause). Sources and versions are in `public/ieegreview/vendor/niimath/README.txt`.
 - fflate (MIT) for zip files.
-- SheetJS Community Edition 0.18.5 (Apache-2.0) for xlsx and csv. Licenses are in `public/ieegreview/vendor/`.
+- SheetJS Community Edition 0.18.5 (Apache-2.0) for xlsx and csv.
+- PptxGenJS 3.12.0 (MIT) for the PowerPoint export; the source-map comment at its end was removed. Licenses are in `public/ieegreview/vendor/`.

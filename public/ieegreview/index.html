@@ -14,7 +14,7 @@
 <div id="exp"><h3>Session and export</h3>
 <div class="row"><input type="text" id="sn" maxlength="60" autocomplete="off" aria-label="Session name" placeholder="Session name (no patient identifiers)" title="Saved with the session and used as the name of downloaded files. Do not enter patient identifiers"></div>
 <div class="row"><button id="bs">Export .ieegrev file</button><button id="bx">Export iEEGrev.xlsx</button></div>
-<div class="row"><button id="bt">Export unlabeled coordinates xlsx</button></div>
+<div class="row"><button id="bt">Export unlabeled coordinates xlsx</button><button id="bp" title="Slides of every electrode and contact on the T1 planes, framed by the current T1 planes zoom">Export T1 planes PowerPoint</button></div>
 <div class="row"><button id="bb">Save in browser</button><button id="br">Unload data</button><button id="bc">Clear cache</button></div>
 <details><summary>Saved browser sessions</summary><div id="ses"></div></details></div>
 </div>
@@ -43,12 +43,13 @@
 <div class="row">T1 window <input type="range" id="lo" aria-label="Window low"><input type="range" id="hi" aria-label="Window high"></div></details>
 <details><summary>Properties and legend</summary><div id="props"></div>
 <div class="row"><input id="np" placeholder="New column name" maxlength="30"><button id="ap" title="A column of tick boxes, with a shape and a color">Add property</button><button id="at" title="A column for free text, for example the location. Do not enter patient identifiers">Add text column</button></div></details>
-<div class="row"><h3>Electrodes</h3><button id="ea">Open all</button></div>
+<div class="row"><h3>Electrodes</h3><button id="ea">Show all contacts</button></div>
 <div class="sc"><table id="tbl"></table></div>
 </aside>
 </main>
 <script src="vendor/fflate.js"></script>
 <script src="vendor/xlsx.full.min.js"></script>
+<script src="vendor/pptxgen.bundle.js"></script>
 <script src="deface.js"></script>
 <script src="app.js"></script>
 </body></html>
