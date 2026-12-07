@@ -76,9 +76,9 @@ Every T1 is defaced when you load it, before it is shown or stored.
 **Properties and legend** (drop-down above the table)
 - Click a name to rename it (in the legend or in the table header). Drag the ⠿ handle to reorder.
 - Untick a property to hide its column and its marker.
-- Every tick-box property is marked by its **shape** or by its **size** (choose with the *Shape / Size* menu), and by its colour. Shapes: circle, square, triangle, diamond. Sizes: large (1.5 times) or small (0.7 times). Defaults: SOZ red square, IZ purple triangle, Language light-blue circle, Motor yellow circle.
-- A contact is drawn with the shape of its first shape property that is not a circle (a second such property shows as a small badge) and the size of its first size property, and filled with the colours of all its properties; two or more colours are split. All contacts have the same base size: contacts with no data are grey, not smaller.
-- *Add property* creates a new column of tick boxes, marked by shape at first. Choose shape or size and the colour in the legend.
+- Every tick-box property is marked either by a **colour** or by a **shape** (choose with the *Colour / Shape* menu), and each can also have a **size** (normal, large = 1.5 times, small = 0.7 times). Shapes: circle, square, triangle, diamond. Defaults: SOZ red, IZ blue, Language square, Motor triangle. Settings and sessions saved before version 2.4.3 are converted: the old default properties get the new defaults, other properties keep their shape if it is not a circle, otherwise their colour.
+- A contact is drawn with the shape of its first shape property that is not a circle (a second such property shows as a small grey badge), filled with the colours of all its colour properties (two or more colours are split; grey if none), and at the size of its first property with a size other than normal. Contacts with no data are grey circles of normal size.
+- *Add property* creates a new column of tick boxes, marked by colour at first. Choose colour or shape, and the size, in the legend.
 - *Add text column* creates a free-text column, for example for location names. Clicking into a cell also selects that contact, and Enter goes to the next open row. Text columns have no marker in the images. They can be renamed, reordered, hidden and removed like properties, and are kept in sessions and in the xlsx export.
 
 ## Saving and exporting

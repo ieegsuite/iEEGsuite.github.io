@@ -2,7 +2,12 @@
 const $=s=>document.querySelector(s),E=(t,p={},...c)=>{const e=Object.assign(document.createElement(t),p);e.append(...c);return e};
 const add=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]],sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],mul=(a,s)=>[a[0]*s,a[1]*s,a[2]*s],dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],crs=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],nrm=a=>mul(a,1/Math.hypot(...a)),mulv=(M,a)=>M.map(r=>dot(r,a));
 const SHAPES=['circle','square','triangle','diamond'],PAL=['#34d399','#f472b6','#fb923c','#a78bfa','#2dd4bf','#f87171'];
-const DEF=()=>[{k:'SOZ',shape:'square',col:'#ef4444',on:true},{k:'IZ',shape:'triangle',col:'#a855f7',on:true},{k:'Language',shape:'circle',col:'#8fd0ff',on:true},{k:'Motor',shape:'circle',col:'#ffd43b',on:true}];
+const DEF=()=>[{k:'SOZ',by:'color',shape:'circle',col:'#ef4444',size:'normal',on:true},{k:'IZ',by:'color',shape:'circle',col:'#3b82f6',size:'normal',on:true},{k:'Language',by:'shape',shape:'square',col:'#8fd0ff',size:'normal',on:true},{k:'Motor',by:'shape',shape:'triangle',col:'#ffd43b',size:'normal',on:true}];
+/* properties saved before v.2.4.3 had both a shape and a colour: the old defaults become the new ones, other properties keep their shape if it is not a circle, otherwise their colour. Earlier size properties become colour properties with that size */
+const OLD={SOZ:'square#ef4444',IZ:'triangle#a855f7',Language:'circle#8fd0ff',Motor:'circle#ffd43b'};
+function fixP(q){if(q.txt||q.by=='shape'||q.by=='color'){if(!q.txt&&!(q.size in SZ))q.size='normal';return q}
+ const d=OLD[q.k]==q.shape+q.col&&DEF().find(o=>o.k==q.k);if(d)Object.assign(q,{by:d.by,shape:d.shape,col:d.col});else q.by=q.by!='size'&&q.shape!='circle'?'shape':'color';
+ if(!(q.size in SZ))q.size='normal';return q}
 const S={name:'',vol:null,pts:[],flip:[1,1,1],rad:true,sel:-1,cur:[0,0,0],hide:new Set(),open:new Set(),ready:false,surf:{},view:'3d',rot:[0,.12],zoom:1,lbl:false,sl:false,slOn:[true,true,true],tkr:false,src:null,zt:{k:1,o:[0,0,0]},za:{k:1,o:[0,0,0]},ao:[0,0,0],
  props:DEF()};
 try{const c=JSON.parse(localStorage.getItem('ieegrev.cfg2'));if(c){S.props=c.props;S.rad=c.rad}}catch{}
@@ -78,15 +83,15 @@ function setVol(V){S.vol=V;S.sl=true;zoom0();const lo=$('#lo'),hi=$('#hi');for(c
 
 /* ---------- drawing ---------- */
 function pth(x,X,Y,r,s){x.beginPath();if(s=='square')x.rect(X-r,Y-r,2*r,2*r);else if(s=='triangle'){x.moveTo(X,Y-r*1.2);x.lineTo(X+r*1.1,Y+r*.8);x.lineTo(X-r*1.1,Y+r*.8);x.closePath()}else if(s=='diamond'){x.moveTo(X,Y-r*1.3);x.lineTo(X+r*1.3,Y);x.lineTo(X,Y+r*1.3);x.lineTo(X-r*1.3,Y);x.closePath()}else x.arc(X,Y,r,0,7)}
-/* a property marks a contact by its shape, or by its size (q.by=='size'). The first ticked one of each kind decides; all ticked colours fill the marker */
-const SZ={large:1.5,small:.7};
-function mk(x,X,Y,r,p,a=1){const on=S.props.filter(q=>q.on&&!q.txt&&p.v[q.k]===1),sh=on.filter(q=>q.by!='size'&&q.shape!='circle'),sz=on.find(q=>q.by=='size'),co=on,s0=sh[0]?sh[0].shape:'circle';
+/* a property marks a contact by its shape (q.by=='shape') or by its colour. The first ticked shape property sets the shape, all ticked colour properties fill the marker (grey if none), the first ticked property with a size other than normal sets the size */
+const SZ={normal:1,large:1.5,small:.7};
+function mk(x,X,Y,r,p,a=1){const on=S.props.filter(q=>q.on&&!q.txt&&p.v[q.k]===1),sh=on.filter(q=>q.by=='shape'&&q.shape!='circle'),sz=on.find(q=>SZ[q.size]&&q.size!='normal'),co=on.filter(q=>q.by!='shape'),s0=sh[0]?sh[0].shape:'circle';
  if(sz)r*=SZ[sz.size]||1;
  x.globalAlpha=a;pth(x,X,Y,r,s0);
  if(co.length){x.save();x.clip();co.forEach((q,i)=>{x.fillStyle=q.col;x.fillRect(X-r*1.4+i*2.8*r/co.length,Y-r*1.4,2.8*r/co.length+1,2.8*r)});x.restore();pth(x,X,Y,r,s0)}
- else{x.fillStyle=sh[0]?sh[0].col:'#8b95a5';x.fill()}
+ else{x.fillStyle='#8b95a5';x.fill()}
  x.lineWidth=1.5;x.strokeStyle='#fff';x.stroke();
- if(sh[1]){pth(x,X+r,Y-r,r*.55,sh[1].shape);x.fillStyle=sh[1].col;x.fill();x.stroke()}x.globalAlpha=1}
+ if(sh[1]){pth(x,X+r,Y-r,r*.55,sh[1].shape);x.fillStyle='#8b95a5';x.fill();x.stroke()}x.globalAlpha=1}
 /* lab: label in the top-left corner. Markers, ring and letters scale with the canvas (the page uses 320 px) */
 function plane(cv,c,u,v,fov,cross,lr,lab){
  const N=cv.width,x=cv.getContext('2d'),s=fov/N,V=S.vol,k=N/320;
@@ -189,10 +194,10 @@ function ren(q,inp){const k=inp.value.replace(/[,\n]/g,' ').trim();if(!k||k==q.k
 function nmBox(q){const nm=E('input',{value:q.k,className:'nm',title:'Click to rename',size:Math.max(3,q.k.length),oninput:()=>{nm.size=Math.max(3,nm.value.length)},onchange:()=>ren(q,nm)});return nm}
 const grip=n=>E('span',{className:'grip',textContent:'⠿',title:'Drag to reorder',draggable:true,ondragstart:()=>{S.drag=n}});
 function renderProps(){$('#props').replaceChildren(...S.props.map((q,n)=>{const cb=E('input',{type:'checkbox',checked:q.on,title:'Show',onchange:()=>{q.on=cb.checked;cfg();ui()}}),
- opt=(L,v)=>L.map(o=>E('option',{value:o,textContent:o,selected:v==o})),bs=q.by=='size',
- by=E('select',{title:'Mark by shape or by size',onchange:()=>{if(by.value=='size'){q.by='size';q.size=q.size||'large'}else delete q.by;cfg();ui()}},E('option',{value:'shape',textContent:'Shape',selected:!bs}),E('option',{value:'size',textContent:'Size',selected:bs})),
- s=bs?E('select',{title:'Size',onchange:()=>{q.size=s.value;cfg();draw()}},...Object.keys(SZ).map(o=>E('option',{value:o,textContent:o[0].toUpperCase()+o.slice(1),selected:q.size==o}))):E('select',{title:'Shape',onchange:()=>{q.shape=s.value;cfg();draw()}},...opt(SHAPES,q.shape)),
- c=E('input',{type:'color',title:'Color',value:q.col,oninput:()=>{q.col=c.value;cfg();draw()}}),nm=nmBox(q);
+ opt=(L,v)=>L.map(o=>E('option',{value:o,textContent:o,selected:v==o})),bs=q.by=='shape',
+ by=E('select',{title:'Mark by shape or by colour',onchange:()=>{q.by=by.value;cfg();ui()}},E('option',{value:'color',textContent:'Colour',selected:!bs}),E('option',{value:'shape',textContent:'Shape',selected:bs})),
+ s=bs?E('select',{title:'Shape',onchange:()=>{q.shape=s.value;cfg();draw()}},...opt(SHAPES,q.shape)):E('input',{type:'color',title:'Colour',value:q.col,oninput:()=>{q.col=s.value;cfg();draw()}}),
+ c=E('select',{title:'Size',onchange:()=>{q.size=c.value;cfg();draw()}},...Object.keys(SZ).map(o=>E('option',{value:o,textContent:o[0].toUpperCase()+o.slice(1),selected:(q.size||'normal')==o}))),nm=nmBox(q);
  return E('div',{className:'row',ondragover:e=>e.preventDefault(),ondrop:()=>mv(S.drag,n)},grip(n),cb,nm,...(q.txt?[E('span',{className:'tt',textContent:'text'})]:[by,s,c]),E('button',{textContent:'✕',title:'Remove property',onclick:()=>{if(!confirm('Remove the property "'+q.k+'" and its values for all contacts?'))return;S.pts.forEach(p=>{delete p.v[q.k];if(p.w)delete p.w[q.k]});S.props.splice(n,1);cfg();ui()}}))}))}
 function check(){const w=[],V=S.vol;if(S.pts.length){const cx=V?cen(V)[0]:0,bad=[];
  for(const e of eles()){const s=e[0].toUpperCase();if(s!='L'&&s!='R')continue;const P=S.pts.filter(p=>p.e==e);if(P.filter(p=>(p.p[0]-cx)*(s=='L'?1:-1)>0).length>P.length/2)bad.push(e)}
@@ -207,7 +212,7 @@ function check(){const w=[],V=S.vol;if(S.pts.length){const cx=V?cen(V)[0]:0,bad=
  if(V){const o=S.pts.filter(p=>mulv(V.I,sub(p.p,V.t)).some((c,i)=>c<0||c>V.dims[i]-1)).length;if(o)w.push(o+' contact(s) fall outside the T1 volume.')}}
  $('#warn').replaceChildren(...w.map(t=>E('div',{textContent:'⚠ '+t})))}
 const HL=/^__EMPTY(_\d+)?$/; /* SheetJS's name for a column without a header. Empty ones left over from earlier imports are removed */
-function ui(){S.props=S.props.filter(q=>!HL.test(q.k)||S.pts.some(p=>p.v[q.k]!==undefined));$('#sn').value=S.name;$('#rad').checked=S.rad;$('#tkr').checked=S.tkr;document.querySelectorAll('.fl').forEach((c,i)=>c.checked=S.flip[i]<0);renderProps();renderTbl();check();draw();persist()}
+function ui(){S.props=S.props.filter(q=>!HL.test(q.k)||S.pts.some(p=>p.v[q.k]!==undefined)).map(fixP);$('#sn').value=S.name;$('#rad').checked=S.rad;$('#tkr').checked=S.tkr;document.querySelectorAll('.fl').forEach((c,i)=>c.checked=S.flip[i]<0);renderProps();renderTbl();check();draw();persist()}
 
 /* ---------- import ---------- */
 function kind(u){if(u[0]==31&&u[1]==139||isMgh(u))return'nii';if(u.length>348&&u[344]==110&&u[345]==43&&u[346]==49)return'nii';
@@ -319,10 +324,10 @@ function pPics(i,fov){const p=S.pts[i],cx=cen(S.vol)[0],P=S.pts.filter(q=>q.e==p
 const pGrid=(sl,P,x,y,w=3.05,g=.1)=>P.forEach((d,j)=>sl.addImage({data:d,x:x+(j%2)*(w+g),y:y+(j>>1)*(w+g),w,h:w}));
 const pTitle=(sl,t)=>sl.addText(t,{...PT,x:.3,y:.15,w:12.7,h:.7,fontSize:24,bold:true});
 function pLegend(pp){const sl=pp.addSlide();sl.background=PB;pTitle(sl,'Legend');
- const L=[...S.props.filter(q=>q.on&&!q.txt).map(q=>[q.k+(q.by=='size'?' (size)':''),{v:{[q.k]:1}}]),['No property ticked',{v:{}}]];
+ const L=[...S.props.filter(q=>q.on&&!q.txt).map(q=>[q.k+(q.size&&q.size!='normal'?' ('+q.size+')':''),{v:{[q.k]:1}}]),['No property ticked',{v:{}}]];
  L.forEach(([t,p],j)=>{const c=E('canvas');c.width=c.height=96;const x=c.getContext('2d');mk(x,48,48,22,p);const X=.5+(j>=11?6.5:0),Y=1.1+(j%11)*.56;
   sl.addImage({data:c.toDataURL('image/png'),x:X,y:Y,w:.5,h:.5});sl.addText(t,{...PT,x:X+.65,y:Y,w:5.6,h:.5,fontSize:16})});
- sl.addText('A contact is filled with the colours of all its properties. Its shape comes from the first shape property in this order, its size from the first size property.',{...PT,x:.5,y:6.85,w:12.3,h:.45,fontSize:11,color:'647480'})}
+ sl.addText('A contact takes the shape of its first shape property and is filled with the colours of all its colour properties (grey if none). Its size comes from the first property with a size.',{...PT,x:.5,y:6.85,w:12.3,h:.45,fontSize:11,color:'647480'})}
 async function pptT1(){const V=S.vol;if(!V||!S.pts.length)return note('Load a T1 and contacts first.',1);
  if(typeof PptxGenJS!='function')return note('The PowerPoint library could not be loaded. Reload the page while online.',1);
  const keep={sel:S.sel,cur:[...S.cur],rot:[...S.rot],hide:S.hide,zt:{k:S.zt.k,o:[...S.zt.o]},za:{k:S.za.k,o:[...S.za.o]},ao:[...S.ao]};
