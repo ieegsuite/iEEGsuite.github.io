@@ -159,7 +159,7 @@ function d3(cv=$('#c3d'),lab){const x=cv.getContext('2d'),W=cv.width,H=cv.height
   for(let i=0;i<N;i++){const f=i/N,g=(i+1)/N;x.globalAlpha=V&&behind(V,add(p0,mul(D,(f+g)/2)),n)?.3:1;x.beginPath();x.moveTo(a.X+(b.X-a.X)*f,a.Y+(b.Y-a.Y)*f);x.lineTo(a.X+(b.X-a.X)*g,a.Y+(b.Y-a.Y)*g);x.stroke()}x.globalAlpha=1;
   if(S.lbl){x.fillStyle='#98a6ba';x.font='12px system-ui';x.fillText(e,b.X+6,b.Y)}}
  const L=S.pts.map((p,i)=>({i,...pj(p.p)})).filter(q=>!S.hide.has(S.pts[q.i].e)).sort((a,b)=>a.z-b.z);S._pj=L;
- for(const q of L){mk(x,q.X,q.Y,Math.max(4,5*S.zoom)*ks,S.pts[q.i],V&&behind(V,S.pts[q.i].p,n)?.3:1);if(q.i==S.sel){x.strokeStyle='#fff';x.lineWidth=2*ks;x.beginPath();x.arc(q.X,q.Y,11*ks,0,7);x.stroke()}}
+ for(const q of L){mk(x,q.X,q.Y,Math.max(2,2.5*S.zoom)*ks,S.pts[q.i],V&&behind(V,S.pts[q.i].p,n)?.3:1);if(q.i==S.sel){x.strokeStyle='#fff';x.lineWidth=2*ks;x.beginPath();x.arc(q.X,q.Y,7*ks,0,7);x.stroke()}}
  if(V)ori();if(lab){x.fillStyle='#fff';x.font='bold '+14*ks+'px system-ui';x.fillText(lab,8*ks,20*ks)}}
 function draw(){slUi();['3d','t1','ax'].forEach(v=>$('#v'+v).hidden=v!=S.view);document.querySelectorAll('[data-v]').forEach(b=>b.classList.toggle('on',b.dataset.v==S.view));({'3d':d3,t1:dT,ax:dA})[S.view]()}
 
@@ -308,13 +308,13 @@ function xl(b){if(!S.pts.length)return note('Load contacts first.',1);const wb=X
 /* ---------- PowerPoint of the contacts on the T1 ----------
    Legend, then per electrode its deepest and most superficial contact, then per contact, then the along-electrode view of each depth electrode.
    The page state is changed while rendering and restored afterwards. All electrodes are included, also hidden ones */
-const PX=600,PB={color:'10151D'},PT={color:'E8ECF2',fontFace:'Arial'};
+const PX=600,PB={color:'FFFFFF'},PT={color:'182430',fontFace:'Arial'};
 function pcv(){const c=E('canvas');c.width=c.height=PX;return c}
 const pjpg=c=>c.toDataURL('image/jpeg',.9);
 /* axial, coronal, sagittal close-ups and the 3D view from above, from the side of the electrode. fov: frame width in mm */
 function pPics(i,fov){const p=S.pts[i],cx=cen(S.vol)[0],P=S.pts.filter(q=>q.e==p.e),lt=P.reduce((s,q)=>s+q.p[0],0)/P.length<cx;
  S.sel=i;S.cur=[...p.p];const out=t1ax().map(([u,v],j)=>{const c=pcv();plane(c,p.p,u,v,fov,0,j<2,['Axial','Coronal','Sagittal'][j]);return pjpg(c)});
- S.rot=[lt?0:Math.PI,Math.PI/4,0];const c=pcv();d3(c,'3D, superior oblique from the '+(lt?'left':'right'));out.push(pjpg(c));return out}
+ S.rot=[lt?-Math.PI/4:-3*Math.PI/4,Math.PI/4,0];const c=pcv();d3(c,'3D, from '+(lt?'left':'right')+' anterior superior');out.push(pjpg(c));return out}
 /* 2x2 grid of square pictures (axial, coronal / sagittal, 3D) with the top-left corner at x, y (inches) */
 const pGrid=(sl,P,x,y,w=3.05,g=.1)=>P.forEach((d,j)=>sl.addImage({data:d,x:x+(j%2)*(w+g),y:y+(j>>1)*(w+g),w,h:w}));
 const pTitle=(sl,t)=>sl.addText(t,{...PT,x:.3,y:.15,w:12.7,h:.7,fontSize:24,bold:true});
@@ -322,7 +322,7 @@ function pLegend(pp){const sl=pp.addSlide();sl.background=PB;pTitle(sl,'Legend')
  const L=[...S.props.filter(q=>q.on&&!q.txt).map(q=>[q.k+(q.by=='size'?' (size)':''),{v:{[q.k]:1}}]),['No property ticked',{v:{}}]];
  L.forEach(([t,p],j)=>{const c=E('canvas');c.width=c.height=96;const x=c.getContext('2d');mk(x,48,48,22,p);const X=.5+(j>=11?6.5:0),Y=1.1+(j%11)*.56;
   sl.addImage({data:c.toDataURL('image/png'),x:X,y:Y,w:.5,h:.5});sl.addText(t,{...PT,x:X+.65,y:Y,w:5.6,h:.5,fontSize:16})});
- sl.addText('A contact is filled with the colours of all its properties. Its shape comes from the first shape property in this order, its size from the first size property.',{...PT,x:.5,y:6.85,w:12.3,h:.45,fontSize:11,color:'98A6BA'})}
+ sl.addText('A contact is filled with the colours of all its properties. Its shape comes from the first shape property in this order, its size from the first size property.',{...PT,x:.5,y:6.85,w:12.3,h:.45,fontSize:11,color:'647480'})}
 async function pptT1(){const V=S.vol;if(!V||!S.pts.length)return note('Load a T1 and contacts first.',1);
  if(typeof PptxGenJS!='function')return note('The PowerPoint library could not be loaded. Reload the page while online.',1);
  const keep={sel:S.sel,cur:[...S.cur],rot:[...S.rot],hide:S.hide,zt:{k:S.zt.k,o:[...S.zt.o]},za:{k:S.za.k,o:[...S.za.o]},ao:[...S.ao]};
@@ -335,10 +335,9 @@ async function pptT1(){const V=S.vol;if(!V||!S.pts.length)return note('Load a T1
    pGrid(sl,pPics(P[0][1],fov),.3,1);if(P.length>1)pGrid(sl,pPics(P[P.length-1][1],fov),6.95,1)}
   for(const P of E2)for(const[p,i]of P){await step(p.n);const sl=pp.addSlide();sl.background=PB;pTitle(sl,p.n);pGrid(sl,pPics(i,fov),3.4,1);
    const t=S.props.filter(q=>q.on&&!q.txt&&p.v[q.k]!==undefined).map(q=>q.k+': '+(p.v[q.k]===1?'yes':'no'));
-   sl.addText(t.length?t.join('\n'):'No property ticked',{...PT,x:9.95,y:1,w:3.1,h:6.2,fontSize:14,valign:'top'})}
-  for(const P of D){const[p,i]=P[0];await step(p.e+' along the electrode');S.sel=i;S.cur=[...p.p];zsel(p);const C=[0,1,2].map(pcv),a=dA(C,['Along the axis','Along the axis, at 90°','Across, at '+p.n]),sl=pp.addSlide();sl.background=PB;pTitle(sl,p.e+': along the electrode');
-   C.forEach((c,j)=>sl.addImage({data:pjpg(c),x:.3+j*4.3,y:1.2,w:4.1,h:4.1}));
-   sl.addText('Cross-section at '+p.n+' (the deepest contact). Maximum deviation of the contacts from the fitted axis: '+a.dev.toFixed(1)+' mm'+(a.dev>1.5?' (bent electrode?)':'')+'.',{...PT,x:.3,y:5.5,w:12.7,h:.6,fontSize:14})}
+   if(t.length)sl.addText(t.join('\n'),{...PT,x:9.95,y:1,w:3.1,h:6.2,fontSize:14,valign:'top'})}
+  for(const P of D){const[p,i]=P[0];await step(p.e+' along the electrode');S.sel=i;S.cur=[...p.p];zsel(p);const C=[0,1,2].map(pcv),a=dA(C,['Along the axis','Along the axis, at 90°','Across, at '+p.n]),sl=pp.addSlide();sl.background=PB;pTitle(sl,p.e+': T1 planes along the electrode shaft');
+   C.forEach((c,j)=>sl.addImage({data:pjpg(c),x:.3+j*4.3,y:1.2,w:4.1,h:4.1}));}
   await prog('Writing the PowerPoint…');await pp.writeFile({fileName:fname('_T1.pptx','iEEGrev_T1.pptx')});note('PowerPoint exported: '+E2.length+' electrodes, '+S.pts.length+' contacts.')}
  finally{Object.assign(S,keep);draw()}}
 async function guard(f){try{await f()}catch(e){note(e.message,1)}finally{done()}}
