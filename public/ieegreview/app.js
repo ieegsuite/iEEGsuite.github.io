@@ -74,7 +74,7 @@ function tkr2ras(V,p){const[a,b,c]=vsz(V),[nx,ny,nz]=V.dims;return add(mulv(V.A,
 const conformed=V=>{const s=vsz(V);return V.dims.every(n=>n==V.dims[0])&&s.every(v=>Math.abs(v-s[0])<1e-3)&&[[0,0,-1],[2,1,-1],[1,2,1]].every(([r,c,g])=>V.A[r][c]*g/s[c]>.7)};
 const applyFlip=()=>S.pts.forEach(p=>{p.p=p.p0.map((v,i)=>v*S.flip[i]);if(S.tkr&&S.vol)p.p=tkr2ras(S.vol,p.p)});
 function setPts(P){S.pts=P;zoom0();applyFlip();classify();S.sel=-1;S.hide.clear();S.open.clear();S.cur=ctr()}
-function setVol(V){S.vol=V;zoom0();const lo=$('#lo'),hi=$('#hi');for(const r of[lo,hi]){r.min=V.min;r.max=V.max;r.step=(V.max-V.min)/300||1}lo.value=V.wl[0];hi.value=V.wl[1];applyFlip();S.cur=S.pts[S.sel]?[...S.pts[S.sel].p]:ctr()}
+function setVol(V){S.vol=V;S.sl=true;zoom0();const lo=$('#lo'),hi=$('#hi');for(const r of[lo,hi]){r.min=V.min;r.max=V.max;r.step=(V.max-V.min)/300||1}lo.value=V.wl[0];hi.value=V.wl[1];applyFlip();S.cur=S.pts[S.sel]?[...S.pts[S.sel].p]:ctr()}
 
 /* ---------- drawing ---------- */
 function pth(x,X,Y,r,s){x.beginPath();if(s=='square')x.rect(X-r,Y-r,2*r,2*r);else if(s=='triangle'){x.moveTo(X,Y-r*1.2);x.lineTo(X+r*1.1,Y+r*.8);x.lineTo(X-r*1.1,Y+r*.8);x.closePath()}else if(s=='diamond'){x.moveTo(X,Y-r*1.3);x.lineTo(X+r*1.3,Y);x.lineTo(X,Y+r*1.3);x.lineTo(X-r*1.3,Y);x.closePath()}else x.arc(X,Y,r,0,7)}
