@@ -85,6 +85,8 @@ function setVol(V){S.vol=V;S.sl=true;zoom0();const lo=$('#lo'),hi=$('#hi');for(c
 function pth(x,X,Y,r,s){x.beginPath();if(s=='square')x.rect(X-r,Y-r,2*r,2*r);else if(s=='triangle'){x.moveTo(X,Y-r*1.2);x.lineTo(X+r*1.1,Y+r*.8);x.lineTo(X-r*1.1,Y+r*.8);x.closePath()}else if(s=='diamond'){x.moveTo(X,Y-r*1.3);x.lineTo(X+r*1.3,Y);x.lineTo(X,Y+r*1.3);x.lineTo(X-r*1.3,Y);x.closePath()}else x.arc(X,Y,r,0,7)}
 /* a property marks a contact by its shape (q.by=='shape') or by its colour. The first ticked shape property sets the shape, all ticked colour properties fill the marker (grey if none), the first ticked property with a size other than normal sets the size */
 const SZ={normal:1,large:1.5,small:.7};
+/* marker radius in mm, the same in every view, so markers grow and shrink with zoom like the anatomy (at least 2 px, so they stay visible in whole-head views) */
+const RMM=1.5;
 function mk(x,X,Y,r,p,a=1){const on=S.props.filter(q=>q.on&&!q.txt&&p.v[q.k]===1),sh=on.filter(q=>q.by=='shape'&&q.shape!='circle'),sz=on.find(q=>SZ[q.size]&&q.size!='normal'),co=on.filter(q=>q.by!='shape'),s0=sh[0]?sh[0].shape:'circle';
  if(sz)r*=SZ[sz.size]||1;
  x.globalAlpha=a;pth(x,X,Y,r,s0);
@@ -101,8 +103,8 @@ function plane(cv,c,u,v,fov,cross,lr,lab){
  cv._g={c,u,v,s,N};const n=crs(u,v);
  if(cross){const d=sub(S.cur,c),X=N/2+dot(d,u)/s,Y=N/2-dot(d,v)/s;x.strokeStyle='rgba(127,178,255,.8)';x.lineWidth=1;x.beginPath();x.moveTo(X,0);x.lineTo(X,N);x.moveTo(0,Y);x.lineTo(N,Y);x.stroke()}
  const sp=S.pts[S.sel];
- for(const p of vis()){const d=sub(p.p,c),z=Math.abs(dot(d,n)),a=z<=1.5?1:z<=6?.3:0;if(!a)continue;const X=N/2+dot(d,u)/s,Y=N/2-dot(d,v)/s;mk(x,X,Y,5*k,p,a);
-  if(p===sp&&a==1){x.strokeStyle='#fff';x.lineWidth=2*k;x.beginPath();x.arc(X,Y,10*k,0,7);x.stroke()}}
+ for(const p of vis()){const d=sub(p.p,c),z=Math.abs(dot(d,n)),a=z<=1.5?1:z<=6?.3:0;if(!a)continue;const X=N/2+dot(d,u)/s,Y=N/2-dot(d,v)/s,r=Math.max(2*k,RMM/s);mk(x,X,Y,r,p,a);
+  if(p===sp&&a==1){x.strokeStyle='#fff';x.lineWidth=2*k;x.beginPath();x.arc(X,Y,r+5*k,0,7);x.stroke()}}
  x.fillStyle='#fff';x.font='bold '+14*k+'px system-ui';
  if(lr){x.fillText(S.rad?'R':'L',6*k,N/2);x.fillText(S.rad?'L':'R',N-16*k,N/2)}
  if(lab)x.fillText(lab,6*k,18*k)}
@@ -164,7 +166,8 @@ function d3(cv=$('#c3d'),lab){const x=cv.getContext('2d'),W=cv.width,H=cv.height
   for(let i=0;i<N;i++){const f=i/N,g=(i+1)/N;x.globalAlpha=V&&behind(V,add(p0,mul(D,(f+g)/2)),n)?.3:1;x.beginPath();x.moveTo(a.X+(b.X-a.X)*f,a.Y+(b.Y-a.Y)*f);x.lineTo(a.X+(b.X-a.X)*g,a.Y+(b.Y-a.Y)*g);x.stroke()}x.globalAlpha=1;
   if(S.lbl){x.fillStyle='#98a6ba';x.font='12px system-ui';x.fillText(e,b.X+6,b.Y)}}
  const L=S.pts.map((p,i)=>({i,...pj(p.p)})).filter(q=>!S.hide.has(S.pts[q.i].e)).sort((a,b)=>a.z-b.z);S._pj=L;
- for(const q of L){mk(x,q.X,q.Y,Math.max(2,2.5*S.zoom)*ks,S.pts[q.i],V&&behind(V,S.pts[q.i].p,n)?.3:1);if(q.i==S.sel){x.strokeStyle='#fff';x.lineWidth=2*ks;x.beginPath();x.arc(q.X,q.Y,7*ks,0,7);x.stroke()}}
+ const rm=Math.max(2*ks,RMM*k);
+ for(const q of L){mk(x,q.X,q.Y,rm,S.pts[q.i],V&&behind(V,S.pts[q.i].p,n)?.3:1);if(q.i==S.sel){x.strokeStyle='#fff';x.lineWidth=2*ks;x.beginPath();x.arc(q.X,q.Y,rm+5*ks,0,7);x.stroke()}}
  if(V)ori();if(lab){x.fillStyle='#fff';x.font='bold '+14*ks+'px system-ui';x.fillText(lab,8*ks,20*ks)}}
 function draw(){slUi();['3d','t1','ax'].forEach(v=>$('#v'+v).hidden=v!=S.view);document.querySelectorAll('[data-v]').forEach(b=>b.classList.toggle('on',b.dataset.v==S.view));({'3d':d3,t1:dT,ax:dA})[S.view]()}
 
@@ -328,6 +331,14 @@ function pLegend(pp){const sl=pp.addSlide();sl.background=PB;pTitle(sl,'Legend')
  L.forEach(([t,p],j)=>{const c=E('canvas');c.width=c.height=96;const x=c.getContext('2d');mk(x,48,48,22,p);const X=.5+(j>=11?6.5:0),Y=1.1+(j%11)*.56;
   sl.addImage({data:c.toDataURL('image/png'),x:X,y:Y,w:.5,h:.5});sl.addText(t,{...PT,x:X+.65,y:Y,w:5.6,h:.5,fontSize:16})});
  sl.addText('A contact takes the shape of its first shape property and is filled with the colours of all its colour properties (grey if none). Its size comes from the first property with a size.',{...PT,x:.5,y:6.85,w:12.3,h:.45,fontSize:11,color:'647480'})}
+/* one slide: electrodes in rows, contact numbers in columns, the Location text in each cell; black where the electrode has no contact with that number */
+function pLoc(pp,q,E2){const mx=Math.max(...E2.flatMap(P=>P.map(([p])=>p.i))),N=[...Array(mx)].map((_,j)=>j+1),sl=pp.addSlide();sl.background=PB;pTitle(sl,'Contact locations');
+ const W=12.73,fw=[.45,1.05,.95],cw=(W-2.45)/mx,rh=Math.min(.5,6.3/(E2.length+1)),fs=Math.max(5,Math.min(11,rh*26,cw*15)),
+  hd={fill:{color:'B4C6E7'},bold:true},row=j=>({fill:{color:j%2?'FFFFFF':'DCE6F4'}}),
+  R=[['#','Electrode','#channels',...N.map(String)].map(t=>({text:t,options:hd})),
+   ...E2.map((P,j)=>{const m=new Map(P.map(([p])=>[p.i,p]));return[{text:String(j+1),options:row(j)},{text:P[0][0].e,options:{...row(j),bold:true}},{text:String(P.length),options:row(j)},
+    ...N.map(n=>m.has(n)?{text:String(m.get(n).v[q.k]??''),options:row(j)}:{text:'',options:{fill:{color:'000000'}}})]})];
+ sl.addTable(R,{x:.3,y:.95,w:W,colW:[...fw,...N.map(()=>cw)],rowH:rh,fontSize:fs,fontFace:'Arial',color:'182430',align:'center',valign:'middle',margin:.02,border:{type:'solid',pt:.5,color:'8EA9DB'},autoPage:false})}
 async function pptT1(){const V=S.vol;if(!V||!S.pts.length)return note('Load a T1 and contacts first.',1);
  if(typeof PptxGenJS!='function')return note('The PowerPoint library could not be loaded. Reload the page while online.',1);
  const keep={sel:S.sel,cur:[...S.cur],rot:[...S.rot],hide:S.hide,zt:{k:S.zt.k,o:[...S.zt.o]},za:{k:S.za.k,o:[...S.za.o]},ao:[...S.ao]};
@@ -335,10 +346,10 @@ async function pptT1(){const V=S.vol;if(!V||!S.pts.length)return note('Load a T1
   const fov=S.zt.k>1?t1fov(V)/S.zt.k:60,E2=eles().map(e=>S.pts.map((p,i)=>[p,i]).filter(([p])=>p.e==e).sort((a,b)=>a[0].i-b[0].i)),
    D=E2.filter(P=>{const a=axis(P[0][0].e);return a&&!S.surf[P[0][0].e]}),tot=E2.length+S.pts.length+D.length;let n=0;
   const step=async t=>{await prog('Making the PowerPoint: '+t+'…',n++/tot)};
-  pLegend(pp);
+  pLegend(pp);const lq=S.props.find(q=>/^location$/i.test(q.k.trim())),loc=p=>lq&&String(p.v[lq.k]??'').trim();if(lq)pLoc(pp,lq,E2);
   for(const P of E2){const e=P[0][0].e;await step(e);const sl=pp.addSlide();sl.background=PB;pTitle(sl,e);
    pGrid(sl,pPics(P[0][1],fov),.3,1);if(P.length>1)pGrid(sl,pPics(P[P.length-1][1],fov),6.95,1)}
-  for(const P of E2)for(const[p,i]of P){await step(p.n);const sl=pp.addSlide();sl.background=PB;pTitle(sl,p.n);pGrid(sl,pPics(i,fov),3.4,1);
+  for(const P of E2)for(const[p,i]of P){await step(p.n);const sl=pp.addSlide();sl.background=PB;pTitle(sl,p.n+(loc(p)?': '+loc(p):''));pGrid(sl,pPics(i,fov),3.4,1);
    const t=S.props.filter(q=>q.on&&!q.txt&&p.v[q.k]!==undefined).map(q=>q.k+': '+(p.v[q.k]===1?'yes':'no'));
    if(t.length)sl.addText(t.join('\n'),{...PT,x:9.95,y:1,w:3.1,h:6.2,fontSize:14,valign:'top'})}
   for(const P of D){const[p,i]=P[0];await step(p.e+' along the electrode');S.sel=i;S.cur=[...p.p];zsel(p);const C=[0,1,2].map(pcv),a=dA(C,['Along the axis','Along the axis, at 90°','Across, at '+p.n]),sl=pp.addSlide();sl.background=PB;pTitle(sl,p.e+': T1 planes along the electrode shaft');
