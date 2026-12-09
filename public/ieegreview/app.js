@@ -319,43 +319,79 @@ function xl(b){if(!S.pts.length)return note('Load contacts first.',1);const wb=X
 const PX=600,PB={color:'FFFFFF'},PT={color:'182430',fontFace:'Arial'};
 function pcv(){const c=E('canvas');c.width=c.height=PX;return c}
 const pjpg=c=>c.toDataURL('image/jpeg',.9);
-/* axial, coronal, sagittal close-ups and the 3D view from above, from the side of the electrode. fov: frame width in mm */
+/* a slide drawn on a canvas for the PNG export (150 px per slide inch), with the PptxGenJS calls the deck code uses.
+   Text is top-aligned with PowerPoint's default insets (0.1 in left, 0.05 in top) and wrapped at the box width. Tables are skipped. */
+const PI=150;
+class CSlide{constructor(){const c=this.cv=E('canvas');c.width=Math.round(13.333*PI);c.height=7.5*PI;const x=this.x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height)}
+ addImage(o){this.x.drawImage(o.cv,o.x*PI,o.y*PI,o.w*PI,o.h*PI)}
+ addText(t,o){const x=this.x,f=o.fontSize*PI/72,W=(o.w-.2)*PI,L=[];x.font=(o.bold?'bold ':'')+f+'px '+(o.fontFace||'Arial');x.fillStyle='#'+(o.color||'000000');x.textBaseline='top';
+  String(t).split('\n').forEach(s=>{let l='';for(const w of s.split(' ')){const m=l?l+' '+w:w;if(l&&x.measureText(m).width>W){L.push(l);l=w}else l=m}L.push(l)});
+  L.forEach((l,j)=>x.fillText(l,(o.x+.1)*PI,(o.y+.05)*PI+j*f*1.2))}
+ addTable(){}}
+/* a picture on a slide: JPEG (PNG with png set) in the deck, the canvas itself on a canvas slide */
+const pImg=(sl,c,o,png)=>sl instanceof CSlide?sl.addImage({cv:c,...o}):sl.addImage({data:png?c.toDataURL('image/png'):pjpg(c),...o});
+/* axial, coronal, sagittal close-ups and the 3D view from above, from the side of the electrode, as canvases. fov: frame width in mm */
 function pPics(i,fov){const p=S.pts[i],cx=cen(S.vol)[0],P=S.pts.filter(q=>q.e==p.e),lt=P.reduce((s,q)=>s+q.p[0],0)/P.length<cx;
- S.sel=i;S.cur=[...p.p];const out=t1ax().map(([u,v],j)=>{const c=pcv();plane(c,p.p,u,v,fov,0,j<2,['Axial','Coronal','Sagittal'][j]);return pjpg(c)});
- S.rot=[lt?-Math.PI/4:-3*Math.PI/4,Math.PI/4,0];const c=pcv();d3(c,'3D, from '+(lt?'left':'right')+' anterior superior');out.push(pjpg(c));return out}
+ S.sel=i;S.cur=[...p.p];const out=t1ax().map(([u,v],j)=>{const c=pcv();plane(c,p.p,u,v,fov,0,j<2,['Axial','Coronal','Sagittal'][j]);return c});
+ S.rot=[lt?-Math.PI/4:-3*Math.PI/4,Math.PI/4,0];const c=pcv();d3(c,'3D, from '+(lt?'left':'right')+' anterior superior');out.push(c);return out}
 /* 2x2 grid of square pictures (axial, coronal / sagittal, 3D) with the top-left corner at x, y (inches) */
-const pGrid=(sl,P,x,y,w=3.05,g=.1)=>P.forEach((d,j)=>sl.addImage({data:d,x:x+(j%2)*(w+g),y:y+(j>>1)*(w+g),w,h:w}));
+const pGrid=(sl,P,x,y,w=3.05,g=.1)=>P.forEach((c,j)=>pImg(sl,c,{x:x+(j%2)*(w+g),y:y+(j>>1)*(w+g),w,h:w}));
 const pTitle=(sl,t)=>sl.addText(t,{...PT,x:.3,y:.15,w:12.7,h:.7,fontSize:24,bold:true});
-function pLegend(pp){const sl=pp.addSlide();sl.background=PB;pTitle(sl,'Legend');
+function pLegend(sl){pTitle(sl,'Legend');
  const L=[...S.props.filter(q=>q.on&&!q.txt).map(q=>[q.k+(q.size&&q.size!='normal'?' ('+q.size+')':''),{v:{[q.k]:1}}]),['No property ticked',{v:{}}]];
  L.forEach(([t,p],j)=>{const c=E('canvas');c.width=c.height=96;const x=c.getContext('2d');mk(x,48,48,22,p);const X=.5+(j>=11?6.5:0),Y=1.1+(j%11)*.56;
-  sl.addImage({data:c.toDataURL('image/png'),x:X,y:Y,w:.5,h:.5});sl.addText(t,{...PT,x:X+.65,y:Y,w:5.6,h:.5,fontSize:16})});
+  pImg(sl,c,{x:X,y:Y,w:.5,h:.5},1);sl.addText(t,{...PT,x:X+.65,y:Y,w:5.6,h:.5,fontSize:16})});
  sl.addText('A contact takes the shape of its first shape property and is filled with the colours of all its colour properties (grey if none). Its size comes from the first property with a size.',{...PT,x:.5,y:6.85,w:12.3,h:.45,fontSize:11,color:'647480'})}
 /* one slide: electrodes in rows, contact numbers in columns, the Location text in each cell; black where the electrode has no contact with that number */
-function pLoc(pp,q,E2){const mx=Math.max(...E2.flatMap(P=>P.map(([p])=>p.i))),N=[...Array(mx)].map((_,j)=>j+1),sl=pp.addSlide();sl.background=PB;pTitle(sl,'Contact locations');
+function pLoc(sl,q,E2){const mx=Math.max(...E2.flatMap(P=>P.map(([p])=>p.i))),N=[...Array(mx)].map((_,j)=>j+1);pTitle(sl,'Contact locations');
  const W=12.73,fw=[.45,1.05,.95],cw=(W-2.45)/mx,rh=Math.min(.5,6.3/(E2.length+1)),fs=Math.max(5,Math.min(11,rh*26,cw*15)),
   hd={fill:{color:'B4C6E7'},bold:true},row=j=>({fill:{color:j%2?'FFFFFF':'DCE6F4'}}),
   R=[['#','Electrode','#channels',...N.map(String)].map(t=>({text:t,options:hd})),
    ...E2.map((P,j)=>{const m=new Map(P.map(([p])=>[p.i,p]));return[{text:String(j+1),options:row(j)},{text:P[0][0].e,options:{...row(j),bold:true}},{text:String(P.length),options:row(j)},
     ...N.map(n=>m.has(n)?{text:String(m.get(n).v[q.k]??''),options:row(j)}:{text:'',options:{fill:{color:'000000'}}})]})];
  sl.addTable(R,{x:.3,y:.95,w:W,colW:[...fw,...N.map(()=>cw)],rowH:rh,fontSize:fs,fontFace:'Arial',color:'182430',align:'center',valign:'middle',margin:.02,border:{type:'solid',pt:.5,color:'8EA9DB'},autoPage:false})}
-async function pptT1(){const V=S.vol;if(!V||!S.pts.length)return note('Load a T1 and contacts first.',1);
- if(typeof PptxGenJS!='function')return note('The PowerPoint library could not be loaded. Reload the page while online.',1);
+/* the T1 planes slides, written through out.addSlide(): PptxGenJS for the deck, or the PNG writer (out.png set), which gets
+   no locations table. Each slide carries a file name (sl.fn) for the PNG export. Returns the number of electrodes. */
+async function t1Deck(out,what){const V=S.vol;
  const keep={sel:S.sel,cur:[...S.cur],rot:[...S.rot],hide:S.hide,zt:{k:S.zt.k,o:[...S.zt.o]},za:{k:S.za.k,o:[...S.za.o]},ao:[...S.ao]};
- try{S.hide=new Set();const pp=new PptxGenJS();pp.layout='LAYOUT_WIDE';pp.title='iEEGreview contacts';
+ try{S.hide=new Set();
   const fov=S.zt.k>1?t1fov(V)/S.zt.k:60,E2=eles().map(e=>S.pts.map((p,i)=>[p,i]).filter(([p])=>p.e==e).sort((a,b)=>a[0].i-b[0].i)),
-   D=E2.filter(P=>{const a=axis(P[0][0].e);return a&&!S.surf[P[0][0].e]}),tot=E2.length+S.pts.length+D.length;let n=0;
-  const step=async t=>{await prog('Making the PowerPoint: '+t+'…',n++/tot)};
-  pLegend(pp);const lq=S.props.find(q=>/^location$/i.test(q.k.trim())),loc=p=>lq&&String(p.v[lq.k]??'').trim();if(lq)pLoc(pp,lq,E2);
-  for(const P of E2){const e=P[0][0].e;await step(e);const sl=pp.addSlide();sl.background=PB;pTitle(sl,e);
+   D=E2.filter(P=>{const a=axis(P[0][0].e);return a&&!S.surf[P[0][0].e]}),tot=E2.length+S.pts.length+D.length;let n=0,k=0;
+  const step=async t=>{await prog('Making the '+what+': '+t+'…',n++/tot)},
+   z=(j,d)=>String(j).padStart(d,'0'),fs=s=>String(s).trim().replace(/[\\/:*?"<>|\s]+/g,'_'),
+   add=f=>{const sl=out.addSlide();sl.background=PB;sl.fn=f;return sl};
+  pLegend(add('00_legend.png'));const lq=S.props.find(q=>/^location$/i.test(q.k.trim())),loc=p=>lq&&String(p.v[lq.k]??'').trim();if(lq&&!out.png)pLoc(add(''),lq,E2);
+  for(const P of E2){const e=P[0][0].e;await step(e);const sl=add('electrodes/'+z(++k,2)+'_'+fs(e)+'.png');pTitle(sl,e);
    pGrid(sl,pPics(P[0][1],fov),.3,1);if(P.length>1)pGrid(sl,pPics(P[P.length-1][1],fov),6.95,1)}
-  for(const P of E2)for(const[p,i]of P){await step(p.n);const sl=pp.addSlide();sl.background=PB;pTitle(sl,p.n+(loc(p)?': '+loc(p):''));pGrid(sl,pPics(i,fov),3.4,1);
+  k=0;for(const P of E2)for(const[p,i]of P){await step(p.n);const sl=add('contacts/'+z(++k,3)+'_'+fs(p.n)+'.png');pTitle(sl,p.n+(loc(p)?': '+loc(p):''));pGrid(sl,pPics(i,fov),3.4,1);
    const t=S.props.filter(q=>q.on&&!q.txt&&p.v[q.k]!==undefined).map(q=>q.k+': '+(p.v[q.k]===1?'yes':'no'));
    if(t.length)sl.addText(t.join('\n'),{...PT,x:9.95,y:1,w:3.1,h:6.2,fontSize:14,valign:'top'})}
-  for(const P of D){const[p,i]=P[0];await step(p.e+' along the electrode');S.sel=i;S.cur=[...p.p];zsel(p);const C=[0,1,2].map(pcv),a=dA(C,['Along the axis','Along the axis, at 90°','Across, at '+p.n]),sl=pp.addSlide();sl.background=PB;pTitle(sl,p.e+': T1 planes along the electrode shaft');
-   C.forEach((c,j)=>sl.addImage({data:pjpg(c),x:.3+j*4.3,y:1.2,w:4.1,h:4.1}));}
-  await prog('Writing the PowerPoint…');await pp.writeFile({fileName:fname('_T1.pptx','iEEGrev_T1.pptx')});note('PowerPoint exported: '+E2.length+' electrodes, '+S.pts.length+' contacts.')}
+  k=0;for(const P of D){const[p,i]=P[0];await step(p.e+' along the electrode');S.sel=i;S.cur=[...p.p];zsel(p);const C=[0,1,2].map(pcv),a=dA(C,['Along the axis','Along the axis, at 90°','Across, at '+p.n]),sl=add('along/'+z(++k,2)+'_'+fs(p.e)+'.png');pTitle(sl,p.e+': T1 planes along the electrode shaft');
+   C.forEach((c,j)=>pImg(sl,c,{x:.3+j*4.3,y:1.2,w:4.1,h:4.1}));}
+  return E2.length}
  finally{Object.assign(S,keep);draw()}}
+async function pptT1(){if(!S.vol||!S.pts.length)return note('Load a T1 and contacts first.',1);
+ if(typeof PptxGenJS!='function')return note('The PowerPoint library could not be loaded. Reload the page while online.',1);
+ const pp=new PptxGenJS();pp.layout='LAYOUT_WIDE';pp.title='iEEGreview contacts';const ne=await t1Deck(pp,'PowerPoint');
+ await prog('Writing the PowerPoint…');await pp.writeFile({fileName:fname('_T1.pptx','iEEGrev_T1.pptx')});note('PowerPoint exported: '+ne+' electrodes, '+S.pts.length+' contacts.')}
+/* ZIP without compression (PNG is already compressed): local headers, central directory, end record; UTF-8 names */
+const CRCT=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+const crc32=d=>{let c=~0;for(let i=0;i<d.length;i++)c=CRCT[(c^d[i])&255]^(c>>>8);return~c>>>0};
+function zipStore(F){const P=[],C=[],te=new TextEncoder(),t=new Date(),dt=t.getHours()<<11|t.getMinutes()<<5|t.getSeconds()>>1,dd=(t.getFullYear()-1980)<<9|(t.getMonth()+1)<<5|t.getDate();let o=0;
+ for(const f of F){const nm=te.encode(f.name),d=f.data,cr=crc32(d),h=new DataView(new ArrayBuffer(30)),c=new DataView(new ArrayBuffer(46));
+  [[0,0x04034b50,4],[4,20],[6,0x800],[10,dt],[12,dd],[14,cr,4],[18,d.length,4],[22,d.length,4],[26,nm.length]].forEach(([i,v,s])=>s?h.setUint32(i,v,1):h.setUint16(i,v,1));
+  [[0,0x02014b50,4],[4,20],[6,20],[8,0x800],[12,dt],[14,dd],[16,cr,4],[20,d.length,4],[24,d.length,4],[28,nm.length],[42,o,4]].forEach(([i,v,s])=>s?c.setUint32(i,v,1):c.setUint16(i,v,1));
+  P.push(h,nm,d);C.push(c,nm);o+=30+nm.length+d.length}
+ const e=new DataView(new ArrayBuffer(22)),cs=C.reduce((s,b)=>s+b.byteLength,0);
+ [[0,0x06054b50,4],[8,F.length],[10,F.length],[12,cs,4],[16,o,4]].forEach(([i,v,s])=>s?e.setUint32(i,v,1):e.setUint16(i,v,1));
+ return new Blob([...P,...C,e],{type:'application/zip'})}
+/* the same slides as PNG pictures in a zip; each slide is encoded as soon as the next one starts, to keep memory low */
+async function pngT1(){if(!S.vol||!S.pts.length)return note('Load a T1 and contacts first.',1);
+ const F=[],Q=[];let last=null;
+ const flush=()=>{if(!last)return;const s=last;last=null;Q.push(new Promise(r=>s.cv.toBlob(r,'image/png')).then(async b=>F.push({name:s.fn,data:new Uint8Array(await b.arrayBuffer())})))};
+ const ne=await t1Deck({png:1,addSlide(){flush();return last=new CSlide()}},'PNG pictures');flush();
+ await prog('Writing the zip…');await Promise.all(Q);F.sort((a,b)=>a.name<b.name?-1:a.name>b.name?1:0);
+ dl(zipStore(F),fname('_T1_png.zip','iEEGrev_T1_png.zip'));note('PNG pictures exported: '+F.length+' pictures, '+ne+' electrodes, '+S.pts.length+' contacts.')}
 async function guard(f){try{await f()}catch(e){note(e.message,1)}finally{done()}}
 
 /* ---------- events ---------- */
@@ -396,7 +432,7 @@ $('#tu').onclick=()=>rot3(S.rot[0],S.rot[1]+.26);$('#td').onclick=()=>rot3(S.rot
 $('#sn').oninput=e=>{S.name=e.target.value;persist()};
 $('#bs').onclick=()=>guard(async()=>{await prog('Packing session…');dl(new Blob([await pack()]),fname('.ieegrev','session.ieegrev'));if(left())note(left().trim(),1)});
 $('#bb').onclick=()=>guard(async()=>{await prog('Saving in browser…');const name=S.name.trim(),u=await pack(),L=lsGet(),id=L.reduce((m,s)=>Math.max(m,s.id),0)+1;await kv('readwrite',o=>o.put(u,id));L.push({id,d:1,name,at:new Date().toISOString().slice(0,16).replace('T',' ')});localStorage.setItem('ieegrev.ses',JSON.stringify(L));sesList();note('Saved in this browser as Session '+id+(name?': '+name:'')+'.'+left())});
-$('#bx').onclick=()=>xl(0);$('#bp').onclick=()=>guard(pptT1);$('#bt').onclick=()=>xl(1);
+$('#bx').onclick=()=>xl(0);$('#bp').onclick=()=>guard(pptT1);$('#bn').onclick=()=>guard(pngT1);$('#bt').onclick=()=>xl(1);
 const unload=()=>{zoom0();S.name='';S.vol=null;S.tkr=false;S.src=null;S.pts=[];S.sel=-1;S.hide.clear();S.open.clear();$('#msg').replaceChildren()};
 $('#br').onclick=()=>{if(!confirm('Unload the T1, contacts and session name from this page and remove the automatic working copy kept in this browser? Sessions you saved yourself are not affected.'))return;unload();ui()};
 $('#bc').onclick=()=>guard(async()=>{if(!confirm('Clear cache? This deletes everything stored in this browser (the working copy, saved sessions, custom properties and display settings) and unloads the page.'))return;
