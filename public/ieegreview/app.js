@@ -87,13 +87,13 @@ function pth(x,X,Y,r,s){x.beginPath();if(s=='square')x.rect(X-r,Y-r,2*r,2*r);els
 const SZ={normal:1,large:1.5,small:.7};
 /* marker radius in mm, the same in every view, so markers grow and shrink with zoom like the anatomy (at least 2 px, so they stay visible in whole-head views) */
 const RMM=1.5;
-/* sw: edge width of the selected contact, drawn green inside the outline so the marker does not grow */
+/* sw: edge width of the selected contact. The green edge takes the place of the white one: same outer edge (r + 0.75 px), growing inward when wider */
 function mk(x,X,Y,r,p,a=1,sw=0){const on=S.props.filter(q=>q.on&&!q.txt&&p.v[q.k]===1),sh=on.filter(q=>q.by=='shape'&&q.shape!='circle'),sz=on.find(q=>SZ[q.size]&&q.size!='normal'),co=on.filter(q=>q.by!='shape'),s0=sh[0]?sh[0].shape:'circle';
  if(sz)r*=SZ[sz.size]||1;
  x.globalAlpha=a;pth(x,X,Y,r,s0);
  if(co.length){x.save();x.clip();co.forEach((q,i)=>{x.fillStyle=q.col;x.fillRect(X-r*1.4+i*2.8*r/co.length,Y-r*1.4,2.8*r/co.length+1,2.8*r)});x.restore();pth(x,X,Y,r,s0)}
  else{x.fillStyle='#8b95a5';x.fill()}
- if(sw){const w=Math.min(sw,r/3);pth(x,X,Y,r-w/2,s0);x.lineWidth=w;x.strokeStyle='#22c55e';x.stroke()}else{x.lineWidth=1.5;x.strokeStyle='#fff';x.stroke()}
+ if(sw){const w=Math.max(1.5,Math.min(sw,r/2));pth(x,X,Y,r+.75-w/2,s0);x.lineWidth=w;x.strokeStyle='#22c55e';x.stroke()}else{x.lineWidth=1.5;x.strokeStyle='#fff';x.stroke()}
  if(sh[1]){pth(x,X+r,Y-r,r*.55,sh[1].shape);x.fillStyle='#8b95a5';x.fill();x.lineWidth=1.5;x.strokeStyle='#fff';x.stroke()}x.globalAlpha=1}
 /* lab: label in the top-left corner. Markers, ring and letters scale with the canvas (the page uses 320 px) */
 function plane(cv,c,u,v,fov,cross,lr,lab){
