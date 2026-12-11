@@ -23,11 +23,13 @@
 <main>
 <section id="stage">
 <div class="row"><button data-v="3d">3D electrodes</button><button data-v="t1">T1 planes</button><button data-v="ax">Along electrode</button></div>
+<div class="row" id="wl" hidden>T1 brightness/contrast <input type="range" id="lo" aria-label="Grey scale low end"><input type="range" id="hi" aria-label="Grey scale high end"></div>
 <div id="v3d"><div class="row"><button id="rl" title="Rotate the view to the left">⟲ Rotate left</button><button id="rr" title="Rotate the view to the right">⟳ Rotate right</button><button id="tu" title="Look from higher up">Tilt ▲</button><button id="td" title="Look from lower down">Tilt ▼</button><button id="kl" title="Roll the image counterclockwise around the axis you are looking along">Roll ⟲</button><button id="kr" title="Roll the image clockwise around the axis you are looking along">Roll ⟳</button><select id="pv" aria-label="Preset view"><option value="">Preset view…</option><option value="left">Left side</option><option value="right">Right side</option><option value="front">Front</option><option value="back">Back</option><option value="top">Top</option><option value="bottom">Bottom</option></select><label title="Show T1 slices together with the electrodes (needs a T1)"><input type="checkbox" id="sl"> T1 slices</label></div>
 <div id="slp" hidden>
 <div class="row"><label><input type="checkbox" class="so" data-x="2" checked> Axial</label><span>I</span><input type="range" class="sr" data-x="2" step="1" aria-label="Axial slice position"><span>S</span><output class="sv" data-x="2"></output></div>
 <div class="row"><label><input type="checkbox" class="so" data-x="1" checked> Coronal</label><span>P</span><input type="range" class="sr" data-x="1" step="1" aria-label="Coronal slice position"><span>A</span><output class="sv" data-x="1"></output></div>
 <div class="row"><label><input type="checkbox" class="so" data-x="0" checked> Sagittal</label><span>L</span><input type="range" class="sr" data-x="0" step="1" aria-label="Sagittal slice position"><span>R</span><output class="sv" data-x="0"></output></div></div>
+<div class="row"><label><input type="checkbox" id="lbl" checked> Electrode names in 3D</label></div>
 <canvas id="c3d" width="900" height="560"></canvas><div>Drag to rotate, scroll to zoom, click a contact to select it.</div></div>
 <div id="vt1" hidden><div class="g"><canvas id="t0" width="320" height="320"></canvas><canvas id="t1" width="320" height="320"></canvas><canvas id="t2" width="320" height="320"></canvas></div><div>Click to move the crosshair, scroll to change slice, Ctrl + scroll to zoom.</div></div>
 <div id="vax" hidden><div class="row"><button id="prev">Previous contact</button><button id="next">Next contact</button><span id="amsg"></span></div><div class="g"><canvas id="a0" width="320" height="320"></canvas><canvas id="a1" width="320" height="320"></canvas><canvas id="a2" width="320" height="320"></canvas></div><div>Two planes along the electrode axis, then a plane across it at the selected contact. Scroll to move a slice, Ctrl + scroll to zoom.</div></div>
@@ -38,9 +40,9 @@
 <div class="row">Flip coordinates: <label><input type="checkbox" class="fl"> x</label><label><input type="checkbox" class="fl"> y</label><label><input type="checkbox" class="fl"> z</label></div>
 <div class="row"><label title="Converts the contacts to the T1's scanner RAS. Needs the FreeSurfer-conformed T1 (T1.mgz, orig.mgz or brainmask.mgz)"><input type="checkbox" id="tkr"> Contacts are in FreeSurfer surface coordinates (tkrRAS)</label></div>
 <div class="row"><label><input type="checkbox" id="rad"> Radiological (R on left)</label></div>
-<div class="row"><label><input type="checkbox" id="lbl"> Electrode names in 3D</label></div>
+<div class="row">Contact size <input type="range" id="cs" min="0.5" max="3" step="0.1" value="1" aria-label="Contact size" title="Double-click to go back to the default size"><output id="csv">1.0×</output><button id="csd" title="Back to the default contact size">Default</button></div>
 <div class="row"><label title="For viewing only. This T1 is never written to session files or browser storage"><input type="checkbox" id="raw"> Load the next T1 without defacing (view only, not saved)</label></div>
-<div class="row">T1 window <input type="range" id="lo" aria-label="Window low"><input type="range" id="hi" aria-label="Window high"></div></details>
+</details>
 <details><summary>Properties and legend</summary><div id="props"></div>
 <div class="row"><input id="np" placeholder="New column name" maxlength="30"><button id="ap" title="A column of tick boxes, with a shape and a color">Add property</button><button id="at" title="A column for free text, for example the location. Do not enter patient identifiers">Add text column</button></div></details>
 <div class="row"><h3>Electrodes</h3><button id="ea">Show all contacts</button></div>

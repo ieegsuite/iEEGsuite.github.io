@@ -8,10 +8,10 @@ const OLD={SOZ:'square#ef4444',IZ:'triangle#a855f7',Language:'circle#8fd0ff',Mot
 function fixP(q){if(q.txt||q.by=='shape'||q.by=='color'){if(!q.txt&&!(q.size in SZ))q.size='normal';return q}
  const d=OLD[q.k]==q.shape+q.col&&DEF().find(o=>o.k==q.k);if(d)Object.assign(q,{by:d.by,shape:d.shape,col:d.col});else q.by=q.by!='size'&&q.shape!='circle'?'shape':'color';
  if(!(q.size in SZ))q.size='normal';return q}
-const S={name:'',vol:null,pts:[],flip:[1,1,1],rad:true,sel:-1,cur:[0,0,0],hide:new Set(),open:new Set(),ready:false,surf:{},view:'3d',rot:[0,.12],zoom:1,lbl:false,sl:false,slOn:[true,true,true],tkr:false,src:null,zt:{k:1,o:[0,0,0]},za:{k:1,o:[0,0,0]},ao:[0,0,0],
+const S={name:'',vol:null,pts:[],flip:[1,1,1],rad:true,sel:-1,cur:[0,0,0],hide:new Set(),open:new Set(),ready:false,surf:{},view:'3d',rot:[0,.12],zoom:1,lbl:true,cs:1,sl:false,slOn:[true,true,true],tkr:false,src:null,zt:{k:1,o:[0,0,0]},za:{k:1,o:[0,0,0]},ao:[0,0,0],
  props:DEF()};
-try{const c=JSON.parse(localStorage.getItem('ieegrev.cfg2'));if(c){S.props=c.props;S.rad=c.rad}}catch{}
-const cfg=()=>{try{localStorage.setItem('ieegrev.cfg2',JSON.stringify({props:S.props,rad:S.rad}))}catch{}persist()};
+try{const c=JSON.parse(localStorage.getItem('ieegrev.cfg2'));if(c){S.props=c.props;S.rad=c.rad;if(c.cs>=.5&&c.cs<=3)S.cs=c.cs}}catch{}
+const cfg=()=>{try{localStorage.setItem('ieegrev.cfg2',JSON.stringify({props:S.props,rad:S.rad,cs:S.cs}))}catch{}persist()};
 let pt;const persist=()=>{if(!S.ready)return;clearTimeout(pt);pt=setTimeout(async()=>{try{if(!S.pts.length&&!svol())await kv('readwrite',o=>o.delete('current'));else{const u=await pack();await kv('readwrite',o=>o.put(u,'current'))}}catch{}},800)};
 const tick=()=>new Promise(r=>setTimeout(r,0));
 async function prog(m,p){$('#load').hidden=false;$('#pm').textContent=m;const g=$('#pg');p==null?g.removeAttribute('value'):g.value=p;await tick()}
@@ -87,13 +87,14 @@ function pth(x,X,Y,r,s){x.beginPath();if(s=='square')x.rect(X-r,Y-r,2*r,2*r);els
 const SZ={normal:1,large:1.5,small:.7};
 /* marker radius in mm, the same in every view, so markers grow and shrink with zoom like the anatomy (at least 2 px, so they stay visible in whole-head views) */
 const RMM=1.5;
-function mk(x,X,Y,r,p,a=1){const on=S.props.filter(q=>q.on&&!q.txt&&p.v[q.k]===1),sh=on.filter(q=>q.by=='shape'&&q.shape!='circle'),sz=on.find(q=>SZ[q.size]&&q.size!='normal'),co=on.filter(q=>q.by!='shape'),s0=sh[0]?sh[0].shape:'circle';
+/* sw: edge width of the selected contact, drawn green inside the outline so the marker does not grow */
+function mk(x,X,Y,r,p,a=1,sw=0){const on=S.props.filter(q=>q.on&&!q.txt&&p.v[q.k]===1),sh=on.filter(q=>q.by=='shape'&&q.shape!='circle'),sz=on.find(q=>SZ[q.size]&&q.size!='normal'),co=on.filter(q=>q.by!='shape'),s0=sh[0]?sh[0].shape:'circle';
  if(sz)r*=SZ[sz.size]||1;
  x.globalAlpha=a;pth(x,X,Y,r,s0);
  if(co.length){x.save();x.clip();co.forEach((q,i)=>{x.fillStyle=q.col;x.fillRect(X-r*1.4+i*2.8*r/co.length,Y-r*1.4,2.8*r/co.length+1,2.8*r)});x.restore();pth(x,X,Y,r,s0)}
  else{x.fillStyle='#8b95a5';x.fill()}
- x.lineWidth=1.5;x.strokeStyle='#fff';x.stroke();
- if(sh[1]){pth(x,X+r,Y-r,r*.55,sh[1].shape);x.fillStyle='#8b95a5';x.fill();x.stroke()}x.globalAlpha=1}
+ if(sw){const w=Math.min(sw,r/3);pth(x,X,Y,r-w/2,s0);x.lineWidth=w;x.strokeStyle='#22c55e';x.stroke()}else{x.lineWidth=1.5;x.strokeStyle='#fff';x.stroke()}
+ if(sh[1]){pth(x,X+r,Y-r,r*.55,sh[1].shape);x.fillStyle='#8b95a5';x.fill();x.lineWidth=1.5;x.strokeStyle='#fff';x.stroke()}x.globalAlpha=1}
 /* lab: label in the top-left corner. Markers, ring and letters scale with the canvas (the page uses 320 px) */
 function plane(cv,c,u,v,fov,cross,lr,lab){
  const N=cv.width,x=cv.getContext('2d'),s=fov/N,V=S.vol,k=N/320;
@@ -103,8 +104,7 @@ function plane(cv,c,u,v,fov,cross,lr,lab){
  cv._g={c,u,v,s,N};const n=crs(u,v);
  if(cross){const d=sub(S.cur,c),X=N/2+dot(d,u)/s,Y=N/2-dot(d,v)/s;x.strokeStyle='rgba(127,178,255,.8)';x.lineWidth=1;x.beginPath();x.moveTo(X,0);x.lineTo(X,N);x.moveTo(0,Y);x.lineTo(N,Y);x.stroke()}
  const sp=S.pts[S.sel];
- for(const p of vis()){const d=sub(p.p,c),z=Math.abs(dot(d,n)),a=z<=1.5?1:z<=6?.3:0;if(!a)continue;const X=N/2+dot(d,u)/s,Y=N/2-dot(d,v)/s,r=Math.max(2*k,RMM/s);mk(x,X,Y,r,p,a);
-  if(p===sp&&a==1){x.strokeStyle='#fff';x.lineWidth=2*k;x.beginPath();x.arc(X,Y,r+5*k,0,7);x.stroke()}}
+ for(const p of vis()){const d=sub(p.p,c),z=Math.abs(dot(d,n)),a=z<=1.5?1:z<=6?.3:0;if(!a)continue;const X=N/2+dot(d,u)/s,Y=N/2-dot(d,v)/s,r=Math.max(2*k,RMM*S.cs/s);mk(x,X,Y,r,p,a,p===sp&&a==1?2.5*k:0)}
  x.fillStyle='#fff';x.font='bold '+14*k+'px system-ui';
  if(lr){x.fillText(S.rad?'R':'L',6*k,N/2);x.fillText(S.rad?'L':'R',N-16*k,N/2)}
  if(lab)x.fillText(lab,6*k,18*k)}
@@ -166,10 +166,10 @@ function d3(cv=$('#c3d'),lab){const x=cv.getContext('2d'),W=cv.width,H=cv.height
   for(let i=0;i<N;i++){const f=i/N,g=(i+1)/N;x.globalAlpha=V&&behind(V,add(p0,mul(D,(f+g)/2)),n)?.3:1;x.beginPath();x.moveTo(a.X+(b.X-a.X)*f,a.Y+(b.Y-a.Y)*f);x.lineTo(a.X+(b.X-a.X)*g,a.Y+(b.Y-a.Y)*g);x.stroke()}x.globalAlpha=1;
   if(S.lbl){x.fillStyle='#98a6ba';x.font='12px system-ui';x.fillText(e,b.X+6,b.Y)}}
  const L=S.pts.map((p,i)=>({i,...pj(p.p)})).filter(q=>!S.hide.has(S.pts[q.i].e)).sort((a,b)=>a.z-b.z);S._pj=L;
- const rm=Math.max(2*ks,RMM*k);
- for(const q of L){mk(x,q.X,q.Y,rm,S.pts[q.i],V&&behind(V,S.pts[q.i].p,n)?.3:1);if(q.i==S.sel){x.strokeStyle='#fff';x.lineWidth=2*ks;x.beginPath();x.arc(q.X,q.Y,rm+5*ks,0,7);x.stroke()}}
+ const rm=Math.max(2*ks,RMM*S.cs*k);
+ for(const q of L){mk(x,q.X,q.Y,rm,S.pts[q.i],V&&behind(V,S.pts[q.i].p,n)?.3:1,q.i==S.sel?2.5*ks:0)}
  if(V)ori();if(lab){x.fillStyle='#fff';x.font='bold '+14*ks+'px system-ui';x.fillText(lab,8*ks,20*ks)}}
-function draw(){slUi();['3d','t1','ax'].forEach(v=>$('#v'+v).hidden=v!=S.view);document.querySelectorAll('[data-v]').forEach(b=>b.classList.toggle('on',b.dataset.v==S.view));({'3d':d3,t1:dT,ax:dA})[S.view]()}
+function draw(){slUi();$('#wl').hidden=!S.vol;['3d','t1','ax'].forEach(v=>$('#v'+v).hidden=v!=S.view);document.querySelectorAll('[data-v]').forEach(b=>b.classList.toggle('on',b.dataset.v==S.view));({'3d':d3,t1:dT,ax:dA})[S.view]()}
 
 /* ---------- panels ---------- */
 function selp(i){S.sel=i;if(i>=0){S.cur=[...S.pts[i].p];S.open.add(S.pts[i].e);zsel(S.pts[i])}renderTbl();draw()}
@@ -400,6 +400,8 @@ const dz=$('#drop');dz.ondragover=e=>e.preventDefault();dz.ondrop=e=>{e.preventD
 document.querySelectorAll('.fl').forEach((c,i)=>c.onchange=()=>{S.flip[i]=c.checked?-1:1;applyFlip();if(S.pts[S.sel])S.cur=[...S.pts[S.sel].p];ui()});
 $('#tkr').onchange=e=>{S.tkr=e.target.checked;applyFlip();if(S.pts[S.sel])S.cur=[...S.pts[S.sel].p];ui()};
 $('#rad').onchange=e=>{S.rad=e.target.checked;cfg();draw()};$('#lbl').onchange=e=>{S.lbl=e.target.checked;draw()};
+const csSet=(v,init)=>{S.cs=Math.round(v*10)/10;$('#cs').value=S.cs;$('#csv').value=S.cs.toFixed(1)+'×';if(!init){cfg();draw()}};csSet(S.cs,1);
+$('#cs').oninput=e=>csSet(+e.target.value);$('#cs').ondblclick=$('#csd').onclick=()=>csSet(1);
 $('#sl').onchange=e=>{S.sl=e.target.checked;draw()};
 document.querySelectorAll('.so').forEach(c=>{c.checked=true;c.onchange=()=>{S.slOn[+c.dataset.x]=c.checked;draw()}});
 document.querySelectorAll('.sr').forEach(r=>r.oninput=()=>{S.cur[+r.dataset.x]=+r.value;draw()});
