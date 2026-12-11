@@ -86,7 +86,8 @@ function pth(x,X,Y,r,s){x.beginPath();if(s=='square')x.rect(X-r,Y-r,2*r,2*r);els
 /* a property marks a contact by its shape (q.by=='shape') or by its colour. The first ticked shape property sets the shape, all ticked colour properties fill the marker (grey if none), the first ticked property with a size other than normal sets the size */
 const SZ={normal:1,large:1.5,small:.7};
 /* marker radius in mm, the same in every view, so markers grow and shrink with zoom like the anatomy (at least 2 px, so they stay visible in whole-head views) */
-const RMM=1.5;
+/* marker radius in mm at 1x: 2 mm across, the length of a common sEEG contact */
+const RMM=1;
 /* sw: edge width of the selected contact. The green edge takes the place of the white one: same outer edge (r + 0.75 px), growing inward when wider */
 function mk(x,X,Y,r,p,a=1,sw=0){const on=S.props.filter(q=>q.on&&!q.txt&&p.v[q.k]===1),sh=on.filter(q=>q.by=='shape'&&q.shape!='circle'),sz=on.find(q=>SZ[q.size]&&q.size!='normal'),co=on.filter(q=>q.by!='shape'),s0=sh[0]?sh[0].shape:'circle';
  if(sz)r*=SZ[sz.size]||1;
