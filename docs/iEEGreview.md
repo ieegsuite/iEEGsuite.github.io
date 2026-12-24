@@ -162,5 +162,5 @@ Every T1 is defaced when you load it, before it is shown or stored.
 - niimath (BSD-2-Clause and Apache-2.0) for matching the T1 to the template; the MNI152 template and face mask come from niivue/deface (BSD-2-Clause). Sources and versions are in `public/ieegreview/vendor/niimath/README.txt`.
 - Colour maps from master_ColorMaps (MIT): matplotlib maps and Crameri's Scientific colour maps 6.0 (Crameri, F. (2018), doi:10.5281/zenodo.1243862). Details in `public/ieegreview/vendor/LICENSE-colormaps.txt`.
 - fflate (MIT) for zip files.
-- SheetJS Community Edition 0.18.5 (Apache-2.0) for xlsx and csv.
+- SheetJS Community Edition 0.20.3 (Apache-2.0, from cdn.sheetjs.com; the npm package stops at 0.18.5 and Dependabot does not check this copy) for xlsx and csv.
 - PptxGenJS 3.12.0 (MIT) for the PowerPoint export; the source-map comment at its end was removed. Licenses are in `public/ieegreview/vendor/`.
